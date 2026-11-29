@@ -2218,7 +2218,7 @@ function fbDm(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.sli
 function fbResumo(gi) {
   FB.y = window.scrollY; var g = FB.d[gi];
   app(head(userBar()) + '<div class="spin">Montando o resumo de ' + esc(g.nome) + '…</div>');
-  call('fbResumo', { grupo: g.nome }).then(function (r) { FB.rs = r; fbResumoDesenha(); })
+  call('fbResumo', { grupo: g.nome }).then(function (r) { var ord = {}; g.atletas.forEach(function (a, i) { ord[a.tp] = i; }); r.atletas.sort(function (x, y) { return (ord[x.tp] == null ? 999 : ord[x.tp]) - (ord[y.tp] == null ? 999 : ord[y.tp]); }); FB.rs = r; fbResumoDesenha(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
 function fbPace(sg) { if (!sg) return ''; var m = Math.floor(sg / 60), x = sg % 60; return m + ':' + ('0' + x).slice(-2); }
