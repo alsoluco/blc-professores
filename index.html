@@ -2221,31 +2221,67 @@ function fbResumo(gi) {
   call('fbResumo', { grupo: g.nome }).then(function (r) { FB.rs = r; fbResumoDesenha(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
+function fbPace(sg) { if (!sg) return ''; var m = Math.floor(sg / 60), x = sg % 60; return m + ':' + ('0' + x).slice(-2); }
+function fbN(x, d) { return String(Math.round(x * Math.pow(10, d)) / Math.pow(10, d)).replace('.', ','); }
+function fbFx(f) { return f ? f.lo + ' a ' + f.hi + ' bpm · ' + f.pct + '% do tempo' : 'sem dado'; }
+function fbDr(d) {
+  if (!d) return 'sem dado';
+  if (d.v != null) return fbN(d.v, 1) + '% (' + d.t + ')';
+  var t = { intervalado: 'intervalado, drift não se aplica', progressivo: 'progressivo, drift não se aplica', curto: 'treino curto demais para o drift', 'sem potência': 'sem potência, drift não calculado' };
+  return t[d.n] || 'sem dado';
+}
+function fbLin(rot, val, cor) { return '<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--line)"><span class="small" style="color:var(--muted)">' + rot + '</span><span style="text-align:right;color:' + (cor || 'var(--fg)') + '">' + val + '</span></div>'; }
+function fbTit(txt, cor) { return '<div style="margin:14px 0 6px;padding:3px 0 3px 8px;border-left:4px solid ' + cor + ';color:' + cor + ';font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:12px">' + txt + '</div>'; }
+function fbBlocoMod(m, kind, nome) {
+  var cv = 'var(--cyan)', cg = 'var(--green)';
+  var h = '<div style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)">' +
+    '<div style="color:' + cg + ';font-weight:700;letter-spacing:.08em;text-transform:uppercase">' + nome + '</div>';
+  h += '<div class="small" style="margin:8px 0 2px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Semana toda</div>' + fbLin('Horas totais', fbHm(m.h));
+  if (kind === 'swim') h += fbLin('Ritmo médio', m.rit ? fbPace(m.rit) + ' /100 m' : 'sem dado');
+  else if (kind === 'run') h += fbLin('Ritmo médio', m.rit ? fbPace(m.rit) + ' /km' : 'sem dado');
+  else h += fbLin(m.pot ? 'Potência média' : 'FC média', m.pot ? m.pot + ' W' : (m.fc ? m.fc + ' bpm' : 'sem dado'));
+  if (kind !== 'swim') { h += fbLin('IF da semana', m.if != null ? fbN(m.if, 2) : 'sem dado'); h += fbLin('FC mais frequente', fbFx(m.fx)); }
+  var L = m.L;
+  if (L) {
+    h += '<div style="margin-top:10px;padding:8px;border-left:4px solid ' + cv + ';background:rgba(0,255,255,.06)"><div class="small" style="color:' + cv + ';text-transform:uppercase;letter-spacing:.06em">Treino mais longo</div>' +
+      '<div style="margin:2px 0 4px"><span style="color:' + cv + '">' + fbDm(L.dia).slice(0, 5) + '</span> · ' + esc(L.t) + '</div>' +
+      fbLin('Distância e tempo', (kind === 'swim' ? Math.round(L.d * 1000) + ' m' : fbN(L.d, 1) + ' km') + ' · ' + fbHm(L.h));
+    if (kind === 'swim') h += fbLin('Ritmo', L.rit ? fbPace(L.rit) + ' /100 m' : 'sem dado');
+    else {
+      h += fbLin(kind === 'run' ? 'Ritmo' : (L.pot ? 'Potência' : 'FC média'), kind === 'run' ? (L.rit ? fbPace(L.rit) + ' /km' : 'sem dado') : (L.pot ? L.pot + ' W' : (L.fc ? L.fc + ' bpm' : 'sem dado')));
+      h += fbLin('IF do treino', L.if != null ? fbN(L.if, 2) : 'sem dado') + fbLin('FC mais frequente', fbFx(L.fx)) + fbLin('Drift', fbDr(L.dr));
+    }
+    h += '</div>';
+  }
+  return h + '</div>';
+}
 function fbResumoDesenha() {
   var r = FB.rs, mods = [['corrida', 'Corrida', 'km'], ['bike', 'Bike', 'km'], ['natação', 'Natação', 'm'], ['outros', 'Outros', '']];
+  var cv = 'var(--cyan)', cg = 'var(--green)';
   var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="fbDesenha()">← Voltar</button><div><div class="eyebrow">Resumo do grupo</div><h2>' + esc(r.grupo) + '</h2></div>';
   if (!r.atletas.length) { app(head(userBar()) + h + '<div class="card"><div class="muted small">Ainda não tem resumo para este grupo.</div></div></div>'); return; }
   h += '<div class="small muted">Semana de ' + fbDm(r.ini) + ' a ' + fbDm(r.fim) + ' · treinos feitos no TrainingPeaks</div>';
   var tot = {}, ativos = 0, lims = 0, coms = 0;
   r.atletas.forEach(function (a) { var t = 0; mods.forEach(function (m) { if (a.v[m[0]]) { tot[m[0]] = (tot[m[0]] || 0) + a.v[m[0]]; t += a.v[m[0]]; } }); if (t > 0) ativos++; lims += a.lim.length; coms += a.c.length; });
   h += '<div class="card"><div class="eyebrow">Total do grupo</div><div style="line-height:1.7">' + ativos + ' de ' + r.atletas.length + ' atletas treinaram<br>' +
-    mods.filter(function (m) { return tot[m[0]]; }).map(function (m) { return '<b>' + m[1] + '</b> ' + fbHm(tot[m[0]]); }).join(' · ') +
+    mods.filter(function (m) { return tot[m[0]]; }).map(function (m) { return '<b style="color:' + cg + '">' + m[1] + '</b> ' + fbHm(tot[m[0]]); }).join(' · ') +
     '<br>' + coms + ' comentário(s) dos atletas · ' + lims + ' limiar(es) novo(s) na semana</div></div>';
   r.atletas.forEach(function (a) {
-    h += '<div class="card"><div class="eyebrow">' + esc(a.nome) + '</div>';
-    var linhas = mods.filter(function (m) { return a.v[m[0]]; }).map(function (m) {
-      var mx = a.mx[m[0]] || 0, lg = '';
-      if (m[2] === 'km' && mx > 0) lg = ' · maior ' + String(mx).replace('.', ',') + ' km';
-      if (m[2] === 'm' && mx > 0) lg = ' · maior ' + Math.round(mx * 1000) + ' m';
-      return '<b>' + m[1] + '</b> ' + fbHm(a.v[m[0]]) + lg;
-    });
-    h += linhas.length ? '<div style="line-height:1.7">' + linhas.join('<br>') + '</div>' : '<div class="muted small">Nenhum treino feito na semana.</div>';
-    if (a.lim.length) h += '<div style="margin-top:6px;color:var(--green,#1a7f37)">✓ Novo limiar: ' + a.lim.map(function (l) { return esc(l.mod) + ' ' + esc(l.tipo) + ' ' + esc(l.novo) + (l.ant ? ' (era ' + esc(l.ant) + ')' : ''); }).join(' · ') + '</div>';
-    else h += '<div class="small muted" style="margin-top:6px">Sem limiar novo na semana.</div>';
-    if (a.p.length) h += '<div style="margin-top:8px"><div class="small muted">Provas previstas</div>' + a.p.map(function (x) { return '<div>' + fbDm(x[0]) + ' · ' + esc(String(x[1]).trim()) + '</div>'; }).join('') + '</div>';
-    else h += '<div class="small muted" style="margin-top:8px">Nenhuma prova cadastrada no TrainingPeaks.</div>';
-    if (a.c.length) h += '<div style="margin-top:8px"><div class="small muted">O que o atleta comentou</div>' + a.c.map(function (x) { return '<div style="margin-top:4px"><span class="small muted">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</span><br>' + esc(x[3]) + '</div>'; }).join('') + '</div>';
-    else h += '<div class="small muted" style="margin-top:8px">Sem comentários nos treinos.</div>';
+    var m = a.m || {};
+    h += '<div class="card"><div style="font-size:17px;font-weight:700;padding-bottom:6px;border-bottom:2px solid ' + cg + '">' + esc(a.nome) + '</div>';
+    var tem = false;
+    [['run', 'corrida', 'Corrida'], ['bike', 'bike', 'Bike'], ['swim', 'natação', 'Natação']].forEach(function (k) { if (m[k[0]]) { h += fbBlocoMod(m[k[0]], k[0], k[2]); tem = true; } });
+    if (a.v.outros) h += '<div class="small" style="margin-top:8px;color:var(--muted)">Outros: ' + fbHm(a.v.outros) + '</div>';
+    if (!tem && !a.v.outros) h += '<div class="muted small" style="margin-top:8px">Nenhum treino feito na semana.</div>';
+    h += fbTit('Limiar', cv);
+    if (a.lim.length) h += a.lim.map(function (l) { return '<div style="color:' + cg + '">✓ ' + esc(l.mod) + ' ' + esc(l.tipo) + ': ' + esc(l.novo) + (l.ant ? ' <span class="small muted">(era ' + esc(l.ant) + ')</span>' : '') + ' <span class="small muted">· ' + fbDm(l.q).slice(0, 5) + '</span></div>'; }).join('');
+    else h += '<div class="muted">Não houve atualização.</div>';
+    h += fbTit('Provas previstas', cg);
+    if (a.p.length) h += a.p.map(function (x) { return '<div style="padding:2px 0"><span style="color:' + cg + '">' + fbDm(x[0]) + '</span> · ' + esc(String(x[1]).trim()) + '</div>'; }).join('');
+    else h += '<div class="muted">Nenhuma prova cadastrada no TrainingPeaks.</div>';
+    h += fbTit('O que o atleta comentou', cv);
+    if (a.c.length) h += a.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:var(--text)">' + esc(x[3]) + '</div></div>'; }).join('');
+    else h += '<div class="muted">Sem comentários nos treinos.</div>';
     h += '</div>';
   });
   h += '</div>';
