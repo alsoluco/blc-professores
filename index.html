@@ -2235,20 +2235,29 @@ function fbFaltam(d) {
   if (dias < 7) return 'faltam ' + dias + (dias === 1 ? ' dia' : ' dias');
   var s = Math.floor(dias / 7); return 'faltam ' + s + (s === 1 ? ' semana' : ' semanas');
 }
+var FB_LEG = 'Distribuição de carga pelo método de Treff et al. (2019). Zona 1 = fácil (zonas de FC 1-2, até o 1º limiar), zona 2 = moderado (zonas 3-4) e zona 3 = forte (zona 5 em diante, acima do limiar). Índice de polarização (PI) = log10(Z1 ÷ Z2 × Z3 × 100). PI acima de 2,00 = polarizado.';
 function fbModelo(z) {
   if (!z) return null;
   var t = z[0] + z[1] + z[2]; if (t < 1200) return null;
-  var l = Math.round(z[0] / t * 100), m = Math.round(z[1] / t * 100), h = Math.max(0, 100 - l - m), nome;
-  if (l >= 90) nome = 'Base';
-  else if (m >= 35 && m >= h) nome = 'Limiar';
-  else if (l >= 65 && h > m) nome = 'Polarizado';
-  else if (l > m && m >= h) nome = 'Piramidal';
-  else nome = 'Misto';
-  return { nome: nome, l: l, m: m, h: h };
+  var a = z[0] / t, b = z[1] / t, c = z[2] / t;
+  var l = Math.round(a * 100), m = Math.round(b * 100), h = Math.max(0, 100 - l - m), pi = null, nome, sub = '';
+  if (c > a) { // PI não vale quando zona 3 > zona 1
+    nome = c > b ? 'Alta intensidade' : 'Limiar';
+  } else {
+    if (c <= 0) pi = 0;
+    else { var b2 = b, c2 = c; if (b2 <= 0) { b2 = 0.01; c2 = c - 0.01; } pi = c2 > 0 ? Math.log(a / b2 * c2 * 100) / Math.LN10 : 0; }
+    pi = Math.round(pi * 100) / 100;
+    if (pi > 2) nome = 'Polarizado';
+    else if (b >= 0.35 || (b > a && b > c)) nome = 'Limiar';
+    else if (a > b && b >= c) { nome = 'Piramidal'; if (a >= 0.9) sub = 'base'; }
+    else if (a > c && c > b) nome = 'Quase polarizado';
+    else nome = 'Limiar';
+  }
+  return { nome: nome, l: l, m: m, h: h, pi: pi, sub: sub };
 }
 function fbModeloC(z) {
   var o = fbModelo(z); if (!o) return '–';
-  return '<b style="color:var(--green)">' + o.nome + '</b><span class="small muted" style="display:block">' + o.l + '/' + o.m + '/' + o.h + '%</span>';
+  return '<b style="color:var(--green)">' + o.nome + (o.sub ? ' (' + o.sub + ')' : '') + '</b><span class="small muted" style="display:block">' + o.l + '/' + o.m + '/' + o.h + '%</span>' + (o.pi != null ? '<span class="small" style="display:block;color:var(--cyan)">PI ' + fbN(o.pi, 2) + '</span>' : '');
 }
 function fbDr(d) {
   if (!d) return 'sem dado';
@@ -2415,7 +2424,7 @@ function fbResumoDesenha() {
   var cv = 'var(--cyan)', cg = 'var(--green)';
   var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="fbDesenha()">← Voltar</button><div><div class="eyebrow">Resumo do grupo</div><h2>' + esc(r.grupo) + '</h2></div>';
   if (!r.atletas.length) { app(head(userBar()) + h + '<div class="card"><div class="muted small">Ainda não tem resumo para este grupo.</div></div></div>'); return; }
-  h += '<div class="small muted">Semana de ' + fbDm(r.ini) + ' a ' + fbDm(r.fim) + ' · treinos feitos no TrainingPeaks<br>Distribuição de carga em % fácil / moderado / forte (zonas de FC 1-2, 3-4 e 5): base, piramidal, polarizado ou limiar.</div>';
+  h += '<div class="small muted">Semana de ' + fbDm(r.ini) + ' a ' + fbDm(r.fim) + ' · treinos feitos no TrainingPeaks<br>' + FB_LEG + '</div>';
   var tot = {}, ativos = 0, lims = 0, coms = 0;
   r.atletas.forEach(function (a) { var t = 0; mods.forEach(function (m) { if (a.v[m[0]]) { tot[m[0]] = (tot[m[0]] || 0) + a.v[m[0]]; t += a.v[m[0]]; } }); if (t > 0) ativos++; lims += a.lim.length; coms += a.c.length; });
   h += '<div class="card"><div class="eyebrow">Total do grupo</div><div style="line-height:1.7">' + ativos + ' de ' + r.atletas.length + ' atletas treinaram<br>' +
@@ -2475,7 +2484,7 @@ function fbDet() {
       (cvFone(r.telefone) ? '<div class="small muted" style="margin-top:6px">WhatsApp: +' + cvFone(r.telefone) + '</div>' : '<div class="small" style="margin-top:6px;color:var(--red,#d92b2b)">Sem telefone na ficha deste atleta.</div>') +
       '<div style="margin-top:10px"><button type="button" class="btn btn-green" onclick="fbZap()">Enviar pelo WhatsApp</button> <button type="button" class="btn" onclick="fbGuarda()">Salvar sem enviar</button></div></div>';
   }
-  if (D.rs) h += '<div class="card"><div class="eyebrow">Resumo da semana · ' + fbDm(D.rsIni).slice(0, 5) + ' a ' + fbDm(D.rsFim).slice(0, 5) + '</div><div class="small muted" style="margin-bottom:4px">Distribuição de carga em % fácil / moderado / forte (zonas de FC 1-2, 3-4 e 5).</div>' + fbCorpo(D.rs) + '</div>';
+  if (D.rs) h += '<div class="card"><div class="eyebrow">Resumo da semana · ' + fbDm(D.rsIni).slice(0, 5) + ' a ' + fbDm(D.rsFim).slice(0, 5) + '</div><div class="small muted" style="margin-bottom:4px">' + FB_LEG + '</div>' + fbCorpo(D.rs) + '</div>';
   else h += '<div class="card"><div class="muted small">Resumo da semana ainda não disponível para este atleta.</div></div>';
   h += '</div>';
   app(head(userBar()) + h);
