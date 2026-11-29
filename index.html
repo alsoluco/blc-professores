@@ -2235,7 +2235,7 @@ function fbFaltam(d) {
   if (dias < 7) return 'faltam ' + dias + (dias === 1 ? ' dia' : ' dias');
   var s = Math.floor(dias / 7); return 'faltam ' + s + (s === 1 ? ' semana' : ' semanas');
 }
-var FB_LEG = 'Distribuição de carga pelo método de Treff et al. (2019). Zona 1 = fácil (zonas de FC 1-2, até o 1º limiar), zona 2 = moderado (zonas 3-4) e zona 3 = forte (zona 5 em diante, acima do limiar). Índice de polarização (PI) = log10(Z1 ÷ Z2 × Z3 × 100). PI acima de 2,00 = polarizado.';
+var FB_LEG = 'Distribuição de carga pelo método de Treff et al. (2019). Zona 1, 2 e 3 = os três domínios metabólicos: zona 1 abaixo do 1º limiar (fácil), zona 2 entre os dois limiares (moderado) e zona 3 acima do 2º limiar (forte). Para chegar nelas, agrupei as 7 zonas de FC de Friel (as do TrainingPeaks): Friel 1-2 = zona 1, Friel 3-4 = zona 2, Friel 5a-5c = zona 3. Índice de polarização (PI) = log10(Z1 ÷ Z2 × Z3 × 100); PI acima de 2,00 = polarizado. Base = 90% ou mais na zona 1.';
 function fbModelo(z) {
   if (!z) return null;
   var t = z[0] + z[1] + z[2]; if (t < 1200) return null;
@@ -2248,8 +2248,9 @@ function fbModelo(z) {
     else { var b2 = b, c2 = c; if (b2 <= 0) { b2 = 0.01; c2 = c - 0.01; } pi = c2 > 0 ? Math.log(a / b2 * c2 * 100) / Math.LN10 : 0; }
     pi = Math.round(pi * 100) / 100;
     if (pi > 2) nome = 'Polarizado';
+    else if (a >= 0.9) nome = 'Base';
     else if (b > a && b > c) nome = 'Limiar';
-    else if (a > b && b >= c) { nome = 'Piramidal'; if (a >= 0.9) sub = 'base'; }
+    else if (a > b && b >= c) nome = 'Piramidal';
     else if (a > c && c > b) nome = 'Quase polarizado';
     else nome = 'Limiar';
   }
@@ -2257,7 +2258,7 @@ function fbModelo(z) {
 }
 function fbModeloC(z) {
   var o = fbModelo(z); if (!o) return '–';
-  return '<b style="color:var(--green)">' + o.nome + (o.sub ? ' (' + o.sub + ')' : '') + '</b><span class="small muted" style="display:block">' + o.l + '/' + o.m + '/' + o.h + '%</span>' + (o.pi != null ? '<span class="small" style="display:block;color:var(--cyan)">PI ' + fbN(o.pi, 2) + '</span>' : '');
+  return '<b style="color:var(--green)">' + o.nome + (o.sub ? ' (' + o.sub + ')' : '') + '</b><span class="small muted" style="display:block">' + o.l + '/' + o.m + '/' + o.h + '% <span style="color:var(--muted)">(zonas 1/2/3)</span></span>' + (o.pi != null ? '<span class="small" style="display:block;color:var(--cyan)">PI ' + fbN(o.pi, 2) + '</span>' : '');
 }
 function fbDr(d) {
   if (!d) return 'sem dado';
@@ -2378,7 +2379,7 @@ function fbInsight(a) {
     if (c.if != null && p.if != null && Math.abs(c.if - p.if) >= 0.05) f.push('a intensidade ' + (c.if > p.if ? 'subiu' : 'caiu') + ' (IF ' + fbN(p.if, 2) + ' → ' + fbN(c.if, 2) + ')');
     var mc = fbModelo(cur.dz && cur.dz[k]), mp = fbModelo(ant.dz && ant.dz[k]);
     if (mc && mp && mc.nome !== mp.nome) f.push('a distribuição mudou de ' + mp.nome.toLowerCase() + ' para ' + mc.nome.toLowerCase());
-    else if (mc) f.push('distribuição ' + mc.nome.toLowerCase() + ' (' + mc.l + '% fácil)');
+    else if (mc) f.push('distribuição ' + mc.nome.toLowerCase() + ' (' + mc.l + '% na zona 1)');
     var tc = cur.tp && cur.tp[k] && cur.tp[k].w, tp = ant.tp && ant.tp[k] && ant.tp[k].w;
     if (tc != null && tp != null && Math.abs(tc - tp) >= 3) f.push('treinou com ' + Math.abs(tc - tp) + '°C ' + (tc > tp ? 'a mais' : 'a menos') + ' que na semana anterior');
     if (f.length) out.push('Na ' + nomes[k] + ': ' + f.join('; ') + '.');
