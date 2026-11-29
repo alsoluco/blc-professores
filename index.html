@@ -2255,6 +2255,52 @@ function fbBlocoMod(m, kind, nome) {
   }
   return h + '</div>';
 }
+function fbFxC(f) { return f ? f.lo + '–' + f.hi + '<span class="small muted" style="display:block">' + f.pct + '%</span>' : '–'; }
+function fbRitC(m, kind) {
+  if (!m) return '–';
+  if (kind === 'bike') return m.pot ? m.pot + ' W' : (m.fc ? m.fc + ' bpm' : '–');
+  return m.rit ? fbPace(m.rit) : '–';
+}
+function fbGrade(sem, kind, nome) {
+  var ws = sem.map(function (w) { return w.m && w.m[kind] ? w.m[kind] : null; });
+  if (!ws.some(function (x) { return x; })) return '';
+  var cv = 'var(--cyan)', cg = 'var(--green)', n = sem.length;
+  var temPot = ws.some(function (m) { return m && m.pot; }), temFc = ws.some(function (m) { return m && !m.pot && m.fc; });
+  var rotRit = kind === 'bike' ? (temPot && temFc ? 'Potência / FC' : (temPot ? 'Potência média' : 'FC média')) : (kind === 'swim' ? 'Ritmo /100 m' : 'Ritmo /km');
+  var th = 'padding:5px 6px;border-top:1px solid var(--line);text-align:center;vertical-align:top;font-size:12px';
+  var tl = 'padding:5px 6px;border-top:1px solid var(--line);text-align:left;font-size:12px;color:var(--muted);white-space:nowrap';
+  function linha(rot, f) {
+    var h = '<tr><td style="' + tl + '">' + rot + '</td>';
+    for (var i = 0; i < n; i++) { var m = ws[i]; var v = m ? f(m, sem[i]) : '–'; h += '<td style="' + th + (i === n - 1 ? ';background:rgba(0,255,255,.06)' : '') + '">' + (v == null || v === '' ? '–' : v) + '</td>'; }
+    return h + '</tr>';
+  }
+  function sec(txt, c) { return '<tr><td colspan="' + (n + 1) + '" style="padding:8px 6px 3px;color:' + c + ';font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700">' + txt + '</td></tr>'; }
+  var t = '<div style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)"><div style="color:' + cg + ';font-weight:700;letter-spacing:.08em;text-transform:uppercase">' + nome + '</div><div style="overflow-x:auto;margin-top:6px"><table style="border-collapse:collapse;width:100%;min-width:' + (90 + n * 70) + 'px"><tr><td></td>';
+  sem.forEach(function (w, i) { t += '<td style="padding:4px 6px;text-align:center;font-size:12px;font-weight:700;color:' + (i === n - 1 ? cv : cg) + '">' + fbDm(w.ini).slice(0, 5) + (i === n - 1 ? '<span class="small" style="display:block;font-weight:400">atual</span>' : '') + '</td>'; });
+  t += '</tr>' + sec('Semana toda', cg);
+  t += linha('Horas totais', function (m) { return fbHm(m.h); });
+  t += linha(rotRit, function (m) { return kind === 'bike' ? fbRitC(m, 'bike') : (m.rit ? fbPace(m.rit) : '–'); });
+  if (kind !== 'swim') { t += linha('IF da semana', function (m) { return m.if != null ? fbN(m.if, 2) : '–'; }); t += linha('FC mais frequente', function (m) { return fbFxC(m.fx); }); }
+  t += sec('Treino mais longo', cv);
+  t += linha('Treino', function (m) { return m.L ? '<span style="color:' + cv + '">' + fbDm(m.L.dia).slice(0, 5) + '</span><span class="small" style="display:block;color:var(--text)">' + esc(String(m.L.t).slice(0, 24)) + '</span>' : '–'; });
+  t += linha('Distância', function (m) { return m.L ? (kind === 'swim' ? Math.round(m.L.d * 1000) + ' m' : fbN(m.L.d, 1) + ' km') : '–'; });
+  t += linha('Tempo', function (m) { return m.L ? fbHm(m.L.h) : '–'; });
+  t += linha(kind === 'bike' ? 'Potência / FC' : 'Ritmo', function (m) { return m.L ? (kind === 'bike' ? (m.L.pot ? m.L.pot + ' W' : (m.L.fc ? m.L.fc + ' bpm' : '–')) : (m.L.rit ? fbPace(m.L.rit) : '–')) : '–'; });
+  if (kind !== 'swim') {
+    t += linha('IF do treino', function (m) { return m.L && m.L.if != null ? fbN(m.L.if, 2) : '–'; });
+    t += linha('FC mais frequente', function (m) { return m.L ? fbFxC(m.L.fx) : '–'; });
+    t += linha('Drift', function (m) { if (!m.L) return '–'; var d = m.L.dr; if (!d) return 'sem dado'; if (d.v != null) return fbN(d.v, 1) + '%<span class="small muted" style="display:block">' + d.t + '</span>'; return '<span class="small muted">' + ({ intervalado: 'intervalado', progressivo: 'progressivo', curto: 'curto', 'sem potência': 'sem potência' }[d.n] || 'sem dado') + '</span>'; });
+  }
+  return t + '</table></div></div>';
+}
+function fbGradeLim(sem) {
+  var cv = 'var(--cyan)', cg = 'var(--green)', n = sem.length;
+  var h = '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:' + (90 + n * 70) + 'px"><tr>';
+  sem.forEach(function (w, i) { h += '<td style="padding:4px 6px;text-align:center;font-size:12px;font-weight:700;color:' + (i === n - 1 ? cv : cg) + '">' + fbDm(w.ini).slice(0, 5) + '</td>'; });
+  h += '</tr><tr>';
+  sem.forEach(function (w) { h += '<td style="padding:4px 6px;text-align:center;font-size:12px;border-top:1px solid var(--line);vertical-align:top">' + (w.lim.length ? w.lim.map(function (l) { return '<div style="color:' + cg + '">✓ ' + esc(l.mod) + ' ' + esc(l.tipo) + '<span class="small" style="display:block">' + esc(l.novo) + (l.ant ? ' (era ' + esc(l.ant) + ')' : '') + '</span></div>'; }).join('') : '<span class="muted">não houve</span>') + '</td>'; });
+  return h + '</tr></table></div>';
+}
 function fbResumoDesenha() {
   var r = FB.rs, mods = [['corrida', 'Corrida', 'km'], ['bike', 'Bike', 'km'], ['natação', 'Natação', 'm'], ['outros', 'Outros', '']];
   var cv = 'var(--cyan)', cg = 'var(--green)';
@@ -2270,17 +2316,28 @@ function fbResumoDesenha() {
     var m = a.m || {};
     h += '<div class="card"><div style="font-size:17px;font-weight:700;padding-bottom:6px;border-bottom:2px solid ' + cg + '">' + esc(a.nome) + '</div>';
     var tem = false;
-    [['run', 'corrida', 'Corrida'], ['bike', 'bike', 'Bike'], ['swim', 'natação', 'Natação']].forEach(function (k) { if (m[k[0]]) { h += fbBlocoMod(m[k[0]], k[0], k[2]); tem = true; } });
+    var sm = (a.sem && a.sem.length > 1) ? a.sem : null;
+    [['run', 'corrida', 'Corrida'], ['bike', 'bike', 'Bike'], ['swim', 'natação', 'Natação']].forEach(function (k) {
+      if (sm) { var g = fbGrade(sm, k[0], k[2]); if (g) { h += g; tem = true; } }
+      else if (m[k[0]]) { h += fbBlocoMod(m[k[0]], k[0], k[2]); tem = true; }
+    });
     if (a.v.outros) h += '<div class="small" style="margin-top:8px;color:var(--muted)">Outros: ' + fbHm(a.v.outros) + '</div>';
     if (!tem && !a.v.outros) h += '<div class="muted small" style="margin-top:8px">Nenhum treino feito na semana.</div>';
     h += fbTit('Limiar', cv);
-    if (a.lim.length) h += a.lim.map(function (l) { return '<div style="color:' + cg + '">✓ ' + esc(l.mod) + ' ' + esc(l.tipo) + ': ' + esc(l.novo) + (l.ant ? ' <span class="small muted">(era ' + esc(l.ant) + ')</span>' : '') + ' <span class="small muted">· ' + fbDm(l.q).slice(0, 5) + '</span></div>'; }).join('');
+    if (a.sem && a.sem.length > 1) h += fbGradeLim(a.sem);
+    else if (a.lim.length) h += a.lim.map(function (l) { return '<div style="color:' + cg + '">✓ ' + esc(l.mod) + ' ' + esc(l.tipo) + ': ' + esc(l.novo) + (l.ant ? ' <span class="small muted">(era ' + esc(l.ant) + ')</span>' : '') + ' <span class="small muted">· ' + fbDm(l.q).slice(0, 5) + '</span></div>'; }).join('');
     else h += '<div class="muted">Não houve atualização.</div>';
     h += fbTit('Provas previstas', cg);
     if (a.p.length) h += a.p.map(function (x) { return '<div style="padding:2px 0"><span style="color:' + cg + '">' + fbDm(x[0]) + '</span> · ' + esc(String(x[1]).trim()) + '</div>'; }).join('');
     else h += '<div class="muted">Nenhuma prova cadastrada no TrainingPeaks.</div>';
     h += fbTit('O que o atleta comentou', cv);
-    if (a.c.length) h += a.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:var(--text)">' + esc(x[3]) + '</div></div>'; }).join('');
+    if (a.sem && a.sem.length > 1) {
+      var comW = function (w) { return w.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:var(--text)">' + esc(x[3]) + '</div></div>'; }).join(''); };
+      var ult = a.sem[a.sem.length - 1];
+      h += ult.c.length ? comW(ult) : '<div class="muted">Sem comentários na semana atual.</div>';
+      for (var wi = a.sem.length - 2; wi >= 0; wi--) { var w2 = a.sem[wi]; if (w2.c.length) h += '<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--cyan)">Semana de ' + fbDm(w2.ini).slice(0, 5) + ' · ' + w2.c.length + ' comentário(s)</summary>' + comW(w2) + '</details>'; }
+    }
+    else if (a.c.length) h += a.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:var(--text)">' + esc(x[3]) + '</div></div>'; }).join('');
     else h += '<div class="muted">Sem comentários nos treinos.</div>';
     h += '</div>';
   });
