@@ -2557,7 +2557,7 @@ function limGrafico(x) {
   if (tr.link) { var a = document.createElement('a'); a.href = tr.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir a atleta no TrainingPeaks (calendário)'; a.style.cssText = 'font-size:.8rem;color:var(--cyan)'; d.appendChild(a); }
   return d;
 }
-function limPedidoBloco(c, x, idx) {
+function limPedidoBloco(c, x, idx, semBotao) {
   var q = x.pedido;
   if (q) {
     var cor = q.status === 'Aplicado' ? 'var(--green)' : (q.status === 'Falhou' || q.atrasado ? '#ff6b6b' : 'var(--cyan)');
@@ -2570,9 +2570,9 @@ function limPedidoBloco(c, x, idx) {
   }
   if (!x.pedivel) return;
   var rw = paEl('div', 'row');
-  if (!q || q.status === 'Falhou') {
+  if (!semBotao && (!q || q.status === 'Falhou')) {
     var b = paEl('button', 'btn btn-sm', q ? 'Pedir de novo no TrainingPeaks' : 'Mude no TrainingPeaks'); b.type = 'button'; b.title = 'A rotina diária muda o limiar deste atleta no TrainingPeaks'; b.onclick = function () { limPedir(idx); }; rw.appendChild(b);
-  } else if (q.status === 'Pendente') {
+  } else if (q && q.status === 'Pendente') {
     var bc = paEl('button', 'btn btn-sm', 'Cancelar pedido'); bc.type = 'button'; bc.onclick = function () { limPedCancela(idx); }; rw.appendChild(bc);
   }
   if (rw.childNodes.length) c.appendChild(rw);
@@ -2592,7 +2592,7 @@ function limCard(x, idx, box, aba) {
   var c = paEl('div', 'pa-al ' + (aba === 'pend' ? 'yel' : ''));
   var t = paEl('div', 'ttl'); t.appendChild(paEl('b', '', x.nome)); t.appendChild(paEl('span', 'tag w', x.rot)); if (x.pasta) t.appendChild(paEl('span', 'tag w', x.pasta)); c.appendChild(t);
   c.appendChild(paEl('div', '', 'Limiar novo: ' + x.novoT + ' (antes ' + x.antigoT + ') · ' + x.data));
-  limPedidoBloco(c, x, idx);
+  limPedidoBloco(c, x, idx, aba === 'pend');
   if (x.treino) c.appendChild(limGrafico(x));
   if (x.aviso) c.appendChild(paEl('div', 'pa-hint', 'Só aviso. Este tipo de limiar não gera zonas nem e-mail para o atleta.'));
   if (aba === 'ign') {
@@ -2626,13 +2626,15 @@ function limCard(x, idx, box, aba) {
     c.appendChild(paEl('div', 'pa-hint', 'Edite o texto com as suas palavras. ' + (emDuv ? 'Neste modo o e-mail leva só o texto e o gráfico do treino (sem tabelas de zonas e sem card de stories).' : 'As tabelas de zonas e o card de stories (anexo) entram no e-mail automaticamente.') + ' Assunto: ' + x.assunto + '. Destino: ' + (x.email || 'sem e-mail cadastrado') + '.'));
     var rw = paEl('div', 'row');
     var bt = function (txt, cls, fn) { var b = paEl('button', 'btn btn-sm ' + cls, txt); b.type = 'button'; b.onclick = fn; rw.appendChild(b); };
-    if (x.email || x.fid) bt(emDuv ? 'Enviar pergunta ao atleta' : 'Enviar e-mail', 'btn-green', function () { limEnvia(idx); });
+    var podePedir = x.pedivel && (!x.pedido || x.pedido.status === 'Falhou');
+    if (x.email || x.fid) bt(emDuv ? 'Enviar pergunta ao atleta' : (podePedir ? 'Enviar e-mail e mudar no TrainingPeaks' : 'Enviar e-mail'), 'btn-green', function () { limEnvia(idx); });
     else rw.appendChild(paEl('span', 'pa-hint', 'Sem e-mail cadastrado'));
+    if (podePedir) bt('Só mudar no TrainingPeaks', '', function () { limPedir(idx); });
     bt('Ignorar alerta', '', function () { limIgn(idx); });
     bt('Atleta inativo', '', function () { limInat(idx); });
     if (x.fid) bt('Abrir ficha', '', function () { abrir(x.fid); });
     c.appendChild(rw);
-    c.appendChild(paEl('div', 'pa-hint', 'Depois de enviar, lembre-se de aplicar o limiar novo no TrainingPeaks. Ele não muda as zonas sozinho.'));
+    c.appendChild(paEl('div', 'pa-hint', 'O TrainingPeaks não muda as zonas sozinho. "Enviar e-mail e mudar no TrainingPeaks" envia o e-mail e já pede a mudança (a rotina diária aplica). "Só mudar no TrainingPeaks" pede a mudança sem enviar e-mail ao atleta.'));
   } else {
     var rw2 = paEl('div', 'row'); var b2 = paEl('button', 'btn btn-sm', 'Marcar como visto'); b2.type = 'button'; b2.onclick = function () { limAcao(idx, 'Ignorado', 'Visto'); }; rw2.appendChild(b2); limBtnInat(rw2, idx); c.appendChild(rw2);
   }
@@ -2703,7 +2705,8 @@ function limModo(i) {
 function limEnvia(i) {
   var x = LM.itens[i];
   if (!String(x.texto || '').trim()) { aviso('Escreva o texto do e-mail antes de enviar.'); return; }
-  dlg('Enviar o e-mail para ' + x.nome + (x.email ? ' (' + x.email + ')' : '') + ', em nome da BLC?', { ok: 'Enviar e-mail' }).then(function (v) {
+  var xid = x.id, emDuvida = x.duvida && x.modo !== 'padrao' && x.treino, pedir = !!x.pedivel && !emDuvida && (!x.pedido || x.pedido.status === 'Falhou');
+  dlg('Enviar o e-mail para ' + x.nome + (x.email ? ' (' + x.email + ')' : '') + ', em nome da BLC?' + (pedir ? ' Também vou pedir a mudança do limiar para ' + x.novoT + ' no TrainingPeaks (a rotina diária aplica).' : ''), { ok: pedir ? 'Enviar e mudar no TP' : 'Enviar e-mail' }).then(function (v) {
     if (!v) return;
     if (x.duvida && x.modo !== 'padrao' && x.treino) {
       carrega('Montando o gráfico e enviando…');
@@ -2715,7 +2718,12 @@ function limEnvia(i) {
     var pn = String(x.nome).split(' ')[0]; pn = pn.charAt(0).toUpperCase() + pn.slice(1).toLowerCase();
     var card = { etiqueta: 'Novo limiar', grupo: x.mod === 'Bike' ? 'Bike' : 'Corrida', titulo: x.nova.titulo, lim: x.nova.limiar, linhas: x.nova.linhas.map(function (l) { return [l[0], l[1]]; }) };
     lzCard(card, pn).catch(function () { return ''; }).then(function (img) { return limAcao(i, 'Enviado', '', x.texto, img); })
-      .then(function (r) { carregaFim(); if (r && r.ok) aviso('E-mail enviado com o card de stories. Registro salvo' + (x.fid ? ' na ficha do atleta.' : '.')); }, function (e) { carregaFim(); aviso(e.message); });
+      .then(function (r) {
+        if (!(r && r.ok)) { carregaFim(); return; }
+        var msg = 'E-mail enviado com o card de stories. Registro salvo' + (x.fid ? ' na ficha do atleta.' : '.');
+        if (!pedir) { carregaFim(); aviso(msg); return; }
+        return call('limPedir', { id: xid }).then(function (q) { carregaFim(); aviso(msg + (q.ja ? ' Já havia pedido de mudança no TrainingPeaks.' : ' Pedido de mudança no TrainingPeaks registrado.')); return limRecarrega(); }, function (e2) { carregaFim(); aviso(msg + ' Mas NÃO consegui registrar o pedido no TrainingPeaks (' + e2.message + '). Use "Só mudar no TrainingPeaks" na aba de e-mails enviados.'); });
+      }, function (e) { carregaFim(); aviso(e.message); });
   });
 }
 function limIgn(i) {
