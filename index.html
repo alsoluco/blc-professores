@@ -2171,7 +2171,7 @@ function fbFd(d) { return d ? d.slice(8) + '/' + d.slice(5, 7) : ''; }
 function fbTela() {
   FB.y = 0; S.aba2 = 'fb'; if (!FB.fim) { FB.fim = fbHoje(); FB.ini = fbMenos(FB.fim, 6); }
   app(head(userBar()) + '<div class="spin">Carregando grupos…</div>');
-  call('fbGrupos', {}).then(function (r) { FB.d = r.grupos || []; return call('fbSalvos', {}).then(function (q) { FB.sv = q.itens || []; }, function () { FB.sv = []; }); }).then(function () { fbDesenha(); })
+  call('fbGrupos', {}).then(function (r) { FB.d = r.grupos || []; FB.d.forEach(function (g) { g.atletas.sort(fbCmp); }); return call('fbSalvos', {}).then(function (q) { FB.sv = q.itens || []; }, function () { FB.sv = []; }); }).then(function () { fbDesenha(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbTela()">Tentar de novo</button>'); });
 }
 function fbDesenha() {
@@ -2216,11 +2216,12 @@ function fbDesenha() {
 function fbHm(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); }
 function fbDm(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; }
 var FB_LN = {"1194714":"lundgren","1881507":"Franca","2161005":"Araujo","3240041":"Hansen","3419243":"Martins","3497678":"Silva","3580473":"GARCIA","3621039":"Bellini","3967010":"Teixeira","4100701":"Crespo","4163445":"Lacombe","4208344":"reis","4727376":"Verissimo","4872474":"Machado","4986339":"Mendes","4993689":"Decnop","5110115":"Nolasco","5112283":"Souza","5145564":"Carvalho","5245359":"CARVALHO","5282734":"Gois","5289625":"Rodrigues","5456095":"Cajado","5508452":"Figueiredo","5610967":"Andrade","5644128":"Bianchi","5678613":"Eduardo","5688215":"Reis","5814882":"Zacarias de Oliveira","5864330":"Rabello","6095839":"Rodrigues","6131691":"Figueiredo","6144964":"Duran Bustamante","6144972":"Fonseca","6194303":"de Souza","6199958":"Oaquim","6244985":"Freitas","6290950":"Santos Pimentel","6296150":"Pires Berger","6431631":"fernandes","6449382":"Ribeiro","6449992":"Lopes","6451495":"Nogueira Marques","6459053":"Navarro","6490147":"Samico Altomar","6645674":"Frey","6660308":"Roberto"};
+function fbCmp(x, y) { var a = fbLn(x), b = fbLn(y); if (a !== b) { if (!a) return 1; if (!b) return -1; return a.localeCompare(b, 'pt'); } return String(x.nome).localeCompare(String(y.nome), 'pt'); }
 function fbLn(a) { return String(FB_LN[a.tp] || '').toLowerCase().trim(); }
 function fbResumo(gi) {
-  FB.y = window.scrollY; var g = FB.d[gi];
+  FB.y = window.scrollY; var g = FB.d[gi]; FB.rsGi = gi;
   app(head(userBar()) + '<div class="spin">Montando o resumo de ' + esc(g.nome) + '…</div>');
-  call('fbResumo', { grupo: g.nome }).then(function (r) { var ord = {}; g.atletas.forEach(function (a, i) { ord[a.tp] = i; }); r.atletas.sort(function (x, y) { var a = fbLn(x), b = fbLn(y); if (a !== b) { if (!a) return 1; if (!b) return -1; return a.localeCompare(b, 'pt'); } return String(x.nome).localeCompare(String(y.nome), 'pt'); }); FB.rs = r; fbResumoDesenha(); })
+  call('fbResumo', { grupo: g.nome }).then(function (r) { var ord = {}; g.atletas.forEach(function (a, i) { ord[a.tp] = i; }); r.atletas.sort(fbCmp); FB.rs = r; (FB.rc = FB.rc || {})[g.nome] = r; fbResumoDesenha(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
 function fbPace(sg) { if (!sg) return ''; var m = Math.floor(sg / 60), x = sg % 60; return m + ':' + ('0' + x).slice(-2); }
@@ -2377,20 +2378,10 @@ function fbInsight(a) {
   if (cur.c && cur.c.length) out.push('Deixou ' + cur.c.length + ' comentário(s) na semana. Vale ler abaixo.');
   return out;
 }
-function fbResumoDesenha() {
-  var r = FB.rs, mods = [['corrida', 'Corrida', 'km'], ['bike', 'Bike', 'km'], ['natação', 'Natação', 'm'], ['outros', 'Outros', '']];
+function fbCorpo(a) {
   var cv = 'var(--cyan)', cg = 'var(--green)';
-  var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="fbDesenha()">← Voltar</button><div><div class="eyebrow">Resumo do grupo</div><h2>' + esc(r.grupo) + '</h2></div>';
-  if (!r.atletas.length) { app(head(userBar()) + h + '<div class="card"><div class="muted small">Ainda não tem resumo para este grupo.</div></div></div>'); return; }
-  h += '<div class="small muted">Semana de ' + fbDm(r.ini) + ' a ' + fbDm(r.fim) + ' · treinos feitos no TrainingPeaks<br>Distribuição de carga em % fácil / moderado / forte (zonas de FC 1-2, 3-4 e 5): base, piramidal, polarizado ou limiar.</div>';
-  var tot = {}, ativos = 0, lims = 0, coms = 0;
-  r.atletas.forEach(function (a) { var t = 0; mods.forEach(function (m) { if (a.v[m[0]]) { tot[m[0]] = (tot[m[0]] || 0) + a.v[m[0]]; t += a.v[m[0]]; } }); if (t > 0) ativos++; lims += a.lim.length; coms += a.c.length; });
-  h += '<div class="card"><div class="eyebrow">Total do grupo</div><div style="line-height:1.7">' + ativos + ' de ' + r.atletas.length + ' atletas treinaram<br>' +
-    mods.filter(function (m) { return tot[m[0]]; }).map(function (m) { return '<b style="color:' + cg + '">' + m[1] + '</b> ' + fbHm(tot[m[0]]); }).join(' · ') +
-    '<br>' + coms + ' comentário(s) dos atletas · ' + lims + ' limiar(es) novo(s) na semana</div></div>';
-  r.atletas.forEach(function (a) {
     var m = a.m || {};
-    h += '<div class="card"><div style="font-size:17px;font-weight:700;padding-bottom:6px;border-bottom:2px solid ' + cg + '">' + esc(a.nome) + '</div>';
+    var h = '';
     var tem = false;
     var sm = (a.sem && a.sem.length > 1) ? a.sem : null;
     [['run', 'corrida', 'Corrida'], ['bike', 'bike', 'Bike'], ['swim', 'natação', 'Natação']].forEach(function (k) {
@@ -2417,8 +2408,26 @@ function fbResumoDesenha() {
     else h += '<div class="muted">Sem comentários nos treinos.</div>';
     var ins = fbInsight(a);
     if (ins.length) h += fbTit('Resumo e insight', cg) + ins.map(function (x) { return '<div style="padding:3px 0;color:var(--text)">• ' + esc(x) + '</div>'; }).join('');
-    h += '</div>';
+  return h;
+}
+function fbResumoDesenha() {
+  var r = FB.rs, mods = [['corrida', 'Corrida', 'km'], ['bike', 'Bike', 'km'], ['natação', 'Natação', 'm'], ['outros', 'Outros', '']];
+  var cv = 'var(--cyan)', cg = 'var(--green)';
+  var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="fbDesenha()">← Voltar</button><div><div class="eyebrow">Resumo do grupo</div><h2>' + esc(r.grupo) + '</h2></div>';
+  if (!r.atletas.length) { app(head(userBar()) + h + '<div class="card"><div class="muted small">Ainda não tem resumo para este grupo.</div></div></div>'); return; }
+  h += '<div class="small muted">Semana de ' + fbDm(r.ini) + ' a ' + fbDm(r.fim) + ' · treinos feitos no TrainingPeaks<br>Distribuição de carga em % fácil / moderado / forte (zonas de FC 1-2, 3-4 e 5): base, piramidal, polarizado ou limiar.</div>';
+  var tot = {}, ativos = 0, lims = 0, coms = 0;
+  r.atletas.forEach(function (a) { var t = 0; mods.forEach(function (m) { if (a.v[m[0]]) { tot[m[0]] = (tot[m[0]] || 0) + a.v[m[0]]; t += a.v[m[0]]; } }); if (t > 0) ativos++; lims += a.lim.length; coms += a.c.length; });
+  h += '<div class="card"><div class="eyebrow">Total do grupo</div><div style="line-height:1.7">' + ativos + ' de ' + r.atletas.length + ' atletas treinaram<br>' +
+    mods.filter(function (m) { return tot[m[0]]; }).map(function (m) { return '<b style="color:' + cg + '">' + m[1] + '</b> ' + fbHm(tot[m[0]]); }).join(' · ') +
+    '<br>' + coms + ' comentário(s) dos atletas · ' + lims + ' limiar(es) novo(s) na semana</div></div>';
+  h += '<div class="card"><div class="eyebrow">Atletas · toque no nome para abrir o resumo</div><div class="list">';
+  r.atletas.forEach(function (a) {
+    var sm = a.sem || [], cur = sm.length ? sm[sm.length - 1] : null, hc = cur ? fbSemH(cur) : 0, pv = cur ? fbSemPv(cur) : 0;
+    var lin = hc > 0 ? fbHm(hc) + ' na semana' + (pv > 0 ? ' · ' + Math.round(hc / pv * 100) + '% do previsto' : '') : 'sem treino na semana';
+    h += '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><button type="button" class="btn btn-sm btn-line" style="flex:1;text-align:left" onclick="fbAbreRes(\'' + a.tp + '\')">' + esc(a.nome) + '<span class="small muted" style="display:block">' + esc(lin) + '</span></button></div>';
   });
+  h += '</div></div>';
   h += '</div>';
   app(head(userBar()) + h); window.scrollTo(0, 0);
 }
@@ -2441,10 +2450,16 @@ function fbPedirLista(itens, quem) {
     }).catch(function (e) { aviso(e.message); });
   });
 }
+function fbAbreRes(tp) {
+  var g = FB.d[FB.rsGi], ai = -1; g.atletas.forEach(function (a, i) { if (a.tp === tp) ai = i; });
+  if (ai >= 0) fbAtleta(FB.rsGi, ai);
+}
 function fbAtleta(gi, ai) {
   FB.y = window.scrollY;
   var a = FB.d[gi].atletas[ai]; app(head(userBar()) + '<div class="spin">Carregando feedback…</div>');
-  call('fbVer', { tp: a.tp }).then(function (r) { FB.det = { a: a, g: FB.d[gi].nome, r: r, i: 0 }; fbDet(); })
+  var gn = FB.d[gi].nome, cache = (FB.rc || {})[gn];
+  var pr = cache ? Promise.resolve(cache) : call('fbResumo', { grupo: gn }).then(function (x) { (FB.rc = FB.rc || {})[gn] = x; return x; }).catch(function () { return null; });
+  Promise.all([call('fbVer', { tp: a.tp }), pr]).then(function (v) { var r = v[0], rs = v[1], mine = null; if (rs && rs.atletas) rs.atletas.forEach(function (x) { if (x.tp === a.tp) mine = x; }); FB.det = { a: a, g: gn, r: r, i: 0, rs: mine, rsIni: rs && rs.ini, rsFim: rs && rs.fim }; fbDet(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
 function fbDet() {
@@ -2460,6 +2475,8 @@ function fbDet() {
       (cvFone(r.telefone) ? '<div class="small muted" style="margin-top:6px">WhatsApp: +' + cvFone(r.telefone) + '</div>' : '<div class="small" style="margin-top:6px;color:var(--red,#d92b2b)">Sem telefone na ficha deste atleta.</div>') +
       '<div style="margin-top:10px"><button type="button" class="btn btn-green" onclick="fbZap()">Enviar pelo WhatsApp</button> <button type="button" class="btn" onclick="fbGuarda()">Salvar sem enviar</button></div></div>';
   }
+  if (D.rs) h += '<div class="card"><div class="eyebrow">Resumo da semana · ' + fbDm(D.rsIni).slice(0, 5) + ' a ' + fbDm(D.rsFim).slice(0, 5) + '</div><div class="small muted" style="margin-bottom:4px">Distribuição de carga em % fácil / moderado / forte (zonas de FC 1-2, 3-4 e 5).</div>' + fbCorpo(D.rs) + '</div>';
+  else h += '<div class="card"><div class="muted small">Resumo da semana ainda não disponível para este atleta.</div></div>';
   h += '</div>';
   app(head(userBar()) + h);
   if ($('fbz')) micInit('fbz');
