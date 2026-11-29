@@ -2248,7 +2248,7 @@ function fbModelo(z) {
     else { var b2 = b, c2 = c; if (b2 <= 0) { b2 = 0.01; c2 = c - 0.01; } pi = c2 > 0 ? Math.log(a / b2 * c2 * 100) / Math.LN10 : 0; }
     pi = Math.round(pi * 100) / 100;
     if (pi > 2) nome = 'Polarizado';
-    else if (b >= 0.35 || (b > a && b > c)) nome = 'Limiar';
+    else if (b > a && b > c) nome = 'Limiar';
     else if (a > b && b >= c) { nome = 'Piramidal'; if (a >= 0.9) sub = 'base'; }
     else if (a > c && c > b) nome = 'Quase polarizado';
     else nome = 'Limiar';
