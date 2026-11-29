@@ -2196,7 +2196,8 @@ function fbDesenha() {
       var n = 0; g.atletas.forEach(function (a) { if (FB.sel[a.tp]) n++; });
       h += '<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn btn-sm btn-green" onclick="fbPedirGrupo(' + gi + ')">Pedir do grupo todo</button>' +
         '<button type="button" class="btn btn-sm" onclick="fbPedirSel(' + gi + ')">Pedir dos marcados (' + n + ')</button>' +
-        '<button type="button" class="btn btn-sm btn-line" onclick="fbMarcaTodos(' + gi + ')">Marcar todos</button></div><div class="list">';
+        '<button type="button" class="btn btn-sm btn-line" onclick="fbMarcaTodos(' + gi + ')">Marcar todos</button>' +
+        '<button type="button" class="btn btn-sm" onclick="fbResumo(' + gi + ')">Resumo do grupo</button></div><div class="list">';
       g.atletas.forEach(function (a, ai) {
         var st = a.pend ? '⏳ pedido na fila' : (a.ultimo ? 'último: ' + fbFd(a.ultimo.ini) + ' a ' + fbFd(a.ultimo.fim) : 'sem feedback ainda');
         h += '<div class="row" style="align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><input type="checkbox" style="width:auto" ' + (FB.sel[a.tp] ? 'checked ' : '') + 'onchange="fbMarca(\'' + a.tp + '\',this.checked)">' +
@@ -2210,6 +2211,45 @@ function fbDesenha() {
   app(head(userBar()) + h); window.scrollTo(0, FB.y || 0);
   $('fbIni').onchange = function () { FB.ini = this.value; };
   $('fbFim').onchange = function () { FB.fim = this.value; if (FB.fim) { FB.ini = fbMenos(FB.fim, 6); $('fbIni').value = FB.ini; } };
+}
+/* ---------- resumo do grupo (feedback do treinador) ---------- */
+function fbHm(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); }
+function fbDm(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; }
+function fbResumo(gi) {
+  FB.y = window.scrollY; var g = FB.d[gi];
+  app(head(userBar()) + '<div class="spin">Montando o resumo de ' + esc(g.nome) + '…</div>');
+  call('fbResumo', { grupo: g.nome }).then(function (r) { FB.rs = r; fbResumoDesenha(); })
+    .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
+}
+function fbResumoDesenha() {
+  var r = FB.rs, mods = [['corrida', 'Corrida', 'km'], ['bike', 'Bike', 'km'], ['natação', 'Natação', 'm'], ['outros', 'Outros', '']];
+  var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="fbDesenha()">← Voltar</button><div><div class="eyebrow">Resumo do grupo</div><h2>' + esc(r.grupo) + '</h2></div>';
+  if (!r.atletas.length) { app(head(userBar()) + h + '<div class="card"><div class="muted small">Ainda não tem resumo para este grupo.</div></div></div>'); return; }
+  h += '<div class="small muted">Semana de ' + fbDm(r.ini) + ' a ' + fbDm(r.fim) + ' · treinos feitos no TrainingPeaks</div>';
+  var tot = {}, ativos = 0, lims = 0, coms = 0;
+  r.atletas.forEach(function (a) { var t = 0; mods.forEach(function (m) { if (a.v[m[0]]) { tot[m[0]] = (tot[m[0]] || 0) + a.v[m[0]]; t += a.v[m[0]]; } }); if (t > 0) ativos++; lims += a.lim.length; coms += a.c.length; });
+  h += '<div class="card"><div class="eyebrow">Total do grupo</div><div style="line-height:1.7">' + ativos + ' de ' + r.atletas.length + ' atletas treinaram<br>' +
+    mods.filter(function (m) { return tot[m[0]]; }).map(function (m) { return '<b>' + m[1] + '</b> ' + fbHm(tot[m[0]]); }).join(' · ') +
+    '<br>' + coms + ' comentário(s) dos atletas · ' + lims + ' limiar(es) novo(s) na semana</div></div>';
+  r.atletas.forEach(function (a) {
+    h += '<div class="card"><div class="eyebrow">' + esc(a.nome) + '</div>';
+    var linhas = mods.filter(function (m) { return a.v[m[0]]; }).map(function (m) {
+      var mx = a.mx[m[0]] || 0, lg = '';
+      if (m[2] === 'km' && mx > 0) lg = ' · maior ' + String(mx).replace('.', ',') + ' km';
+      if (m[2] === 'm' && mx > 0) lg = ' · maior ' + Math.round(mx * 1000) + ' m';
+      return '<b>' + m[1] + '</b> ' + fbHm(a.v[m[0]]) + lg;
+    });
+    h += linhas.length ? '<div style="line-height:1.7">' + linhas.join('<br>') + '</div>' : '<div class="muted small">Nenhum treino feito na semana.</div>';
+    if (a.lim.length) h += '<div style="margin-top:6px;color:var(--green,#1a7f37)">✓ Novo limiar: ' + a.lim.map(function (l) { return esc(l.mod) + ' ' + esc(l.tipo) + ' ' + esc(l.novo) + (l.ant ? ' (era ' + esc(l.ant) + ')' : ''); }).join(' · ') + '</div>';
+    else h += '<div class="small muted" style="margin-top:6px">Sem limiar novo na semana.</div>';
+    if (a.p.length) h += '<div style="margin-top:8px"><div class="small muted">Provas previstas</div>' + a.p.map(function (x) { return '<div>' + fbDm(x[0]) + ' · ' + esc(String(x[1]).trim()) + '</div>'; }).join('') + '</div>';
+    else h += '<div class="small muted" style="margin-top:8px">Nenhuma prova cadastrada no TrainingPeaks.</div>';
+    if (a.c.length) h += '<div style="margin-top:8px"><div class="small muted">O que o atleta comentou</div>' + a.c.map(function (x) { return '<div style="margin-top:4px"><span class="small muted">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</span><br>' + esc(x[3]) + '</div>'; }).join('') + '</div>';
+    else h += '<div class="small muted" style="margin-top:8px">Sem comentários nos treinos.</div>';
+    h += '</div>';
+  });
+  h += '</div>';
+  app(head(userBar()) + h); window.scrollTo(0, 0);
 }
 function fbGrupo(gi) { FB.g = FB.g === gi ? null : gi; fbDesenha(); }
 function fbMarca(tp, v) { if (v) FB.sel[tp] = 1; else delete FB.sel[tp]; fbDesenha(); }
