@@ -2472,6 +2472,30 @@ function fbAtleta(gi, ai) {
   Promise.all([call('fbVer', { tp: a.tp }), pr]).then(function (v) { var r = v[0], rs = v[1], mine = null; if (rs && rs.atletas) rs.atletas.forEach(function (x) { if (x.tp === a.tp) mine = x; }); FB.det = { a: a, g: gn, r: r, i: 0, rs: mine, rsIni: rs && rs.ini, rsFim: rs && rs.fim }; fbDet(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
+function fbTexto(t) {
+  var D = /^•\s*((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2}),?\s*(.*?\((?:corrida|bike|natação)\))(.*)$/, dia = /^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})(,?\s)/;
+  var cor = { 'O QUE': 'var(--cyan)', 'RESUMO': 'var(--green)', 'TREINO A': 'var(--cyan)', 'TREINOS QUE': '#ffb020', 'TREINOS FEITOS': 'var(--cyan)', 'PONTOS POSITIVOS': 'var(--green)', 'PONTOS DE': '#ffb020', 'SUGEST': 'var(--cyan)' };
+  var out = [];
+  String(t == null ? '' : t).split('\n').forEach(function (ln, i) {
+    var e = esc(ln), m;
+    if (i === 0 && /^SEMANA /.test(ln)) { out.push('<div style="font-weight:700;font-size:15px;color:var(--fg);margin-bottom:2px">' + e + '</div>'); return; }
+    if (/^\(.*\)$/.test(ln) && i < 3) { out.push('<div class="small muted">' + e + '</div>'); return; }
+    if (/^Obs\.:/.test(ln)) { out.push('<div class="small muted" style="margin-top:10px">' + e + '</div>'); return; }
+    if (ln.length > 3 && ln === ln.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(ln) && !/^[•\s+\-]/.test(ln)) {
+      var c = 'var(--cyan)'; Object.keys(cor).forEach(function (k) { if (ln.indexOf(k) === 0) c = cor[k]; });
+      out.push('<div style="margin:14px 0 6px;padding:3px 0 3px 8px;border-left:4px solid ' + c + ';color:' + c + ';font-weight:700;letter-spacing:.08em;font-size:12px">' + e + '</div>'); return;
+    }
+    if ((m = D.exec(ln))) { out.push('<div style="padding:3px 0">• <b style="color:var(--cyan)">' + esc(m[1]) + '</b>, <b style="color:var(--green)">' + esc(m[2]) + '</b>' + esc(m[3]) + '</div>'); return; }
+    if (/^\s+\+\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:var(--green)">✓ ' + esc(ln.replace(/^\s+\+\s/, '')) + '</div>'); return; }
+    if (/^\s+-\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:#ffb020">→ ' + esc(ln.replace(/^\s+-\s/, '')) + '</div>'); return; }
+    if (/^•/.test(ln)) {
+      var b = esc(ln.slice(1).trim()).replace(/^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})/, '<b style="color:var(--cyan)">$1</b>');
+      out.push('<div style="padding:3px 0">• ' + b + '</div>'); return;
+    }
+    out.push(ln.trim() ? '<div>' + e + '</div>' : '<div style="height:4px"></div>');
+  });
+  return '<div style="line-height:1.55">' + out.join('') + '</div>';
+}
 function fbDet() {
   var D = FB.det, r = D.r, f = r.feedbacks[D.i];
   var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="fbDesenha()">← Voltar</button><div><div class="eyebrow">' + esc(D.g) + '</div><h2>' + esc(D.a.nome) + '</h2></div>';
@@ -2480,7 +2504,7 @@ function fbDet() {
   if (!f) h += '<div class="card"><div class="muted small">Nenhum feedback pronto ainda para este atleta.</div></div>';
   else {
     if (r.feedbacks.length > 1) h += '<div class="row" style="gap:6px;flex-wrap:wrap">' + r.feedbacks.map(function (x, k) { return '<button type="button" class="btn btn-sm' + (k === D.i ? ' btn-green' : ' btn-line') + '" onclick="fbSel(' + k + ')">' + fbFd(x.ini) + '–' + fbFd(x.fim) + '</button>'; }).join('') + '</div>';
-    h += '<div class="card"><div class="eyebrow">Feedback · ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div><div style="white-space:pre-wrap;line-height:1.55">' + esc(f.texto) + '</div><div class="small muted" style="margin-top:8px">Gerado em ' + esc(f.gerado) + (f.obs ? ' · ' + esc(f.obs) : '') + '</div></div>' +
+    h += '<div class="card"><div class="eyebrow">Feedback · ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + fbTexto(f.texto) + '<div class="small muted" style="margin-top:8px">Gerado em ' + esc(f.gerado) + (f.obs ? ' · ' + esc(f.obs) : '') + '</div></div>' +
       '<div class="card"><div class="eyebrow">Mensagem para o atleta (pode editar)</div><textarea id="fbz" style="min-height:180px">' + esc(f.zap) + '</textarea>' +
       (cvFone(r.telefone) ? '<div class="small muted" style="margin-top:6px">WhatsApp: +' + cvFone(r.telefone) + '</div>' : '<div class="small" style="margin-top:6px;color:var(--red,#d92b2b)">Sem telefone na ficha deste atleta.</div>') +
       '<div style="margin-top:10px"><button type="button" class="btn btn-green" onclick="fbZap()">Enviar pelo WhatsApp</button> <button type="button" class="btn" onclick="fbGuarda()">Salvar sem enviar</button></div></div>';
