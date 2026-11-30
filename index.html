@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#000;--panel:rgba(255,255,255,.035);--panel-2:rgba(255,255,255,.06);--line:rgba(255,255,255,.14);--fg:#fff;--text:rgba(255,255,255,.78);--muted:rgba(255,255,255,.58);--green:#00ff00;--cyan:#00ffff;--font:'Montserrat','Segoe UI',system-ui,-apple-system,Arial,sans-serif;color-scheme:dark}
+:root{--bg:#000;--panel:rgba(255,255,255,.035);--panel-2:rgba(255,255,255,.06);--line:rgba(255,255,255,.14);--fg:#fff;--text:rgba(255,255,255,.92);--muted:rgba(255,255,255,.74);--green:#00ff00;--cyan:#00ffff;--font:'Montserrat','Segoe UI',system-ui,-apple-system,Arial,sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);background-image:radial-gradient(ellipse 80% 40% at 85% 0%,rgba(0,255,0,.10),transparent 70%),radial-gradient(ellipse 60% 30% at 0% 55%,rgba(0,255,255,.05),transparent 70%);background-repeat:no-repeat;color:var(--text);font-family:var(--font);font-weight:300;font-size:15px;line-height:1.65;letter-spacing:.02em;padding:0 18px 110px}
@@ -2473,7 +2473,7 @@ function fbAtleta(gi, ai) {
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
 function fbTexto(t) {
-  var D = /^•\s*((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2}),?\s*(.*?\((?:corrida|bike|natação)\))(.*)$/, dia = /^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})(,?\s)/;
+  var D = /^[•-]\s*((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2}),?\s*(.*?\((?:corrida|bike|natação)\))(.*)$/, dia = /^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})(,?\s)/;
   var cor = { 'O QUE': 'var(--cyan)', 'RESUMO': 'var(--green)', 'TREINO A': 'var(--cyan)', 'TREINOS QUE': '#ffb020', 'TREINOS FEITOS': 'var(--cyan)', 'PONTOS POSITIVOS': 'var(--green)', 'PONTOS DE': '#ffb020', 'SUGEST': 'var(--cyan)' };
   var out = [];
   String(t == null ? '' : t).split('\n').forEach(function (ln, i) {
@@ -2485,16 +2485,16 @@ function fbTexto(t) {
       var c = 'var(--cyan)'; Object.keys(cor).forEach(function (k) { if (ln.indexOf(k) === 0) c = cor[k]; });
       out.push('<div style="margin:14px 0 6px;padding:3px 0 3px 8px;border-left:4px solid ' + c + ';color:' + c + ';font-weight:700;letter-spacing:.08em;font-size:12px">' + e + '</div>'); return;
     }
-    if ((m = D.exec(ln))) { out.push('<div style="padding:3px 0">• <b style="color:var(--cyan)">' + esc(m[1]) + '</b>, <b style="color:var(--green)">' + esc(m[2]) + '</b>' + esc(m[3]) + '</div>'); return; }
+    if ((m = D.exec(ln))) { out.push('<div style="padding:5px 0 3px;color:rgba(255,255,255,.92)"><span style="display:inline-block;padding:1px 8px;margin-right:6px;border-radius:5px;background:rgba(0,255,255,.16);border:1px solid rgba(0,255,255,.45);color:#2de6e6;font-weight:800">' + esc(m[1]) + '</span><b style="color:#5dff5d">' + esc(m[2]) + '</b>' + esc(m[3]) + '</div>'); return; }
     if (/^\s+\+\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:var(--green)">✓ ' + esc(ln.replace(/^\s+\+\s/, '')) + '</div>'); return; }
     if (/^\s+-\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:#ffb020">→ ' + esc(ln.replace(/^\s+-\s/, '')) + '</div>'); return; }
-    if (/^•/.test(ln)) {
+    if (/^[•-]\s/.test(ln)) {
       var b = esc(ln.slice(1).trim()).replace(/^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})/, '<b style="color:var(--cyan)">$1</b>');
-      out.push('<div style="padding:3px 0">• ' + b + '</div>'); return;
+      out.push('<div style="padding:3px 0;color:rgba(255,255,255,.92)">• ' + b + '</div>'); return;
     }
-    out.push(ln.trim() ? '<div>' + e + '</div>' : '<div style="height:4px"></div>');
+    out.push(ln.trim() ? '<div style="color:rgba(255,255,255,.92)">' + e + '</div>' : '<div style="height:4px"></div>');
   });
-  return '<div style="line-height:1.55">' + out.join('') + '</div>';
+  return '<div style="line-height:1.55;color:rgba(255,255,255,.92)">' + out.join('') + '</div>';
 }
 function fbDet() {
   var D = FB.det, r = D.r, f = r.feedbacks[D.i];
