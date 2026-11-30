@@ -2174,6 +2174,18 @@ function fbTela() {
   call('fbGrupos', {}).then(function (r) { FB.d = r.grupos || []; FB.d.forEach(function (g) { g.atletas.sort(fbCmp); }); return call('fbSalvos', {}).then(function (q) { FB.sv = q.itens || []; }, function () { FB.sv = []; }); }).then(function () { fbDesenha(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbTela()">Tentar de novo</button>'); });
 }
+function fbNorm(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function fbBuscaAtleta(q) {
+  FB.q = q; var el = $('fbBuscaRes'); if (!el) return;
+  var tk = fbNorm(q).split(/\s+/).filter(function (z) { return z; });
+  if (!tk.length || fbNorm(q).trim().length < 2) { el.innerHTML = ''; return; }
+  var out = [];
+  FB.d.forEach(function (g, gi) { g.atletas.forEach(function (a, ai) { var n = fbNorm(a.nome); if (tk.every(function (z) { return n.indexOf(z) >= 0; })) out.push([gi, ai, a, g]); }); });
+  el.innerHTML = out.length ? out.slice(0, 20).map(function (o) {
+    var a = o[2], st = a.pend ? '⏳ pedido na fila' : (a.ultimo ? 'último: ' + fbFd(a.ultimo.ini) + ' a ' + fbFd(a.ultimo.fim) : 'sem feedback ainda');
+    return '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><button type="button" class="btn btn-sm btn-line" style="flex:1;text-align:left" onclick="fbAtleta(' + o[0] + ',' + o[1] + ')">' + esc(a.nome) + '<span class="small muted" style="display:block">' + esc(o[3].nome) + ' · ' + esc(st) + '</span></button></div>';
+  }).join('') + (out.length > 20 ? '<div class="small muted" style="margin-top:6px">Mostrando 20 de ' + out.length + '. Digite mais letras.</div>' : '') : '<div class="muted small">Nenhum atleta encontrado.</div>';
+}
 function fbDesenha() {
   if ($('fbIni')) FB.y = window.scrollY;
   var h = '<div class="pa"><div><div class="eyebrow">Head coach</div><h2>Feedback do <em>treinador</em></h2></div>' +
@@ -2183,6 +2195,7 @@ function fbDesenha() {
     '<div style="flex:1;min-width:140px"><label for="fbFim">Até</label><input type="date" id="fbFim" value="' + FB.fim + '"></div></div>' +
     '<div class="small muted" style="margin-top:6px">Começa automático: os 7 dias até hoje. Mudando o “Até”, o “De” acompanha. Você também pode ajustar os dois.</div></div>';
   var sv = FB.sv || [];
+  h += '<div class="card"><div class="eyebrow">Buscar atleta</div><input type="search" id="fbBusca" placeholder="Digite o nome do atleta (de qualquer grupo)" autocomplete="off" oninput="fbBuscaAtleta(this.value)"><div id="fbBuscaRes" style="margin-top:6px"></div></div>';
   h += '<div class="card"><button type="button" class="btn btn-sm' + (FB.svAberto ? ' btn-green' : '') + '" style="width:100%;text-align:left" onclick="FB.svAberto=!FB.svAberto;fbDesenha()">Para enviar · ' + sv.length + (sv.length ? ' guardado(s)' : '') + ' ' + (FB.svAberto ? '▲' : '▼') + '</button>';
   if (FB.svAberto) {
     if (!sv.length) h += '<div class="small muted" style="margin-top:8px">Nenhum feedback guardado. Abra um atleta, edite a mensagem e toque em “Salvar sem enviar”.</div>';
@@ -2209,6 +2222,7 @@ function fbDesenha() {
   });
   h += '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer></div>';
   app(head(userBar()) + h); window.scrollTo(0, FB.y || 0);
+  if ($('fbBusca')) { $('fbBusca').value = FB.q || ''; fbBuscaAtleta(FB.q || ''); }
   $('fbIni').onchange = function () { FB.ini = this.value; };
   $('fbFim').onchange = function () { FB.fim = this.value; if (FB.fim) { FB.ini = fbMenos(FB.fim, 6); $('fbIni').value = FB.ini; } };
 }
@@ -2327,13 +2341,13 @@ function fbGrade(sem, kind, nome, lt) {
   t += linha(rotRit, function (m) { return kind === 'bike' ? fbRitC(m, 'bike') : (m.rit ? fbPace(m.rit) : '–'); });
   if (kind !== 'swim') { t += linha('IF da semana', function (m) { return m.if != null ? fbN(m.if, 2) : '–'; }); t += linha('FC mais frequente', function (m) { return fbFxC(m.fx, lt); }); }
   if (kind !== 'swim' && sem.some(function (w) { return w.dz && w.dz[kind]; })) t += linhaW('Distribuição de carga', function (w) { return fbModeloC(w.dz && w.dz[kind]); });
-  if (sem.some(function (w) { return w.tp && w.tp[kind] && w.tp[kind].w != null; })) t += linhaW('Temperatura média da semana', function (w) { var x = w.tp && w.tp[kind]; return x && x.w != null ? x.w + '°C' : '–'; });
+  if (kind !== 'swim' || sem.some(function (w) { return w.tp && w.tp[kind] && w.tp[kind].w != null; })) t += linhaW('Temperatura média da semana', function (w) { var x = w.tp && w.tp[kind]; return x && x.w != null ? '<b style="color:#ffb020">' + x.w + '°C</b>' : '<span class="small muted">sem dado</span>'; });
   t += sec('Treino mais longo', cv);
-  t += linha('Treino', function (m) { return m.L ? '<span style="color:' + cv + '">' + fbDm(m.L.dia).slice(0, 5) + '</span><span class="small" style="display:block;color:var(--text)">' + esc(String(m.L.t).slice(0, 24)) + '</span>' : '–'; });
+  t += linhaW('Treino', function (w) { var m = w.m && w.m[kind]; if (!m || !m.L) return '–'; var x = w.tp && w.tp[kind], tz = x && x.L != null ? ' <b style="color:#ffb020">· ' + x.L + '°C</b>' : ''; return '<span style="color:#2de6e6;font-weight:800">' + fbDm(m.L.dia).slice(0, 5) + '</span>' + tz + '<span class="small" style="display:block;color:var(--text)">' + esc(String(m.L.t).slice(0, 24)) + '</span>'; });
   t += linha('Distância', function (m) { return m.L ? (kind === 'swim' ? Math.round(m.L.d * 1000) + ' m' : fbN(m.L.d, 1) + ' km') : '–'; });
   t += linha('Tempo', function (m) { return m.L ? fbHm(m.L.h) : '–'; });
   t += linha(kind === 'bike' ? 'Potência / FC' : 'Ritmo', function (m) { return m.L ? (kind === 'bike' ? (m.L.pot ? m.L.pot + ' W' : (m.L.fc ? m.L.fc + ' bpm' : '–')) : (m.L.rit ? fbPace(m.L.rit) : '–')) : '–'; });
-  if (sem.some(function (w) { return w.tp && w.tp[kind] && w.tp[kind].L != null; })) t += linhaW('Temperatura do treino', function (w) { var x = w.tp && w.tp[kind]; return x && x.L != null ? x.L + '°C' : '–'; });
+  if (kind !== 'swim' || sem.some(function (w) { return w.tp && w.tp[kind] && w.tp[kind].L != null; })) t += linhaW('Temperatura do treino', function (w) { var x = w.tp && w.tp[kind]; return x && x.L != null ? '<b style="color:#ffb020">' + x.L + '°C</b>' : '<span class="small muted">sem dado</span>'; });
   if (kind !== 'swim') {
     t += linha('IF do treino', function (m) { return m.L && m.L.if != null ? fbN(m.L.if, 2) : '–'; });
     t += linha('FC mais frequente', function (m) { return m.L ? fbFxC(m.L.fx, lt) : '–'; });
