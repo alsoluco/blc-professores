@@ -1750,6 +1750,42 @@ function paAjusta(k, d, n, acao) {
     }).then(function () { aviso(acao === 'saiu' ? 'Presença registrada.' : 'Marcação desfeita.'); }).catch(function (e) { aviso(e.message); });
   });
 }
+function paAddBox(pai, k, d, x) {
+  var lista = PA.E.add || [];
+  var wrap = paEl('div', ''); wrap.style.cssText = 'margin-top:10px;border-top:1px dashed var(--line);padding-top:8px';
+  var bt = paEl('button', '', '+ Adicionar atleta que treinou'); bt.type = 'button';
+  bt.style.cssText = 'font:inherit;font-size:.8rem;color:var(--cy,#2de6e6);background:transparent;cursor:pointer;border:1px solid currentColor;border-radius:8px;padding:7px 12px';
+  var area = paEl('div', ''); area.hidden = true; area.style.marginTop = '8px';
+  bt.onclick = function () { area.hidden = !area.hidden; if (!area.hidden) { var i = area.querySelector('input'); if (i) i.focus(); } };
+  var inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'Digite o nome do atleta'; inp.setAttribute('aria-label', 'Buscar atleta');
+  inp.style.cssText = 'font:inherit;width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);background:transparent;color:inherit;border-radius:8px';
+  var res = paEl('div', ''); res.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:260px;overflow:auto';
+  var ja = {}; (x ? x.c : []).forEach(function (n) { ja[PA.E.N[n]] = 1; });
+  function desenha() {
+    res.innerHTML = '';
+    var q = fbNorm(inp.value);
+    if (q.length < 2) { res.appendChild(paEl('span', 'pa-hint', lista.length ? 'Digite pelo menos 2 letras.' : 'Lista de atletas indisponível. Atualize a página.')); return; }
+    var ach = lista.filter(function (a) { return fbNorm(a.n).indexOf(q) >= 0 && !ja[a.n]; }).slice(0, 12);
+    if (!ach.length) { res.appendChild(paEl('span', 'pa-hint', 'Nenhum atleta encontrado com esse nome (ou já está na lista do treino).')); return; }
+    ach.forEach(function (a) {
+      var b = paEl('button', '', a.n); b.type = 'button';
+      b.style.cssText = 'font:inherit;font-size:.82rem;text-align:left;color:var(--fg);background:transparent;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:8px 10px';
+      b.onclick = function () { paAdiciona(k, d, a); };
+      res.appendChild(b);
+    });
+  }
+  inp.oninput = desenha; desenha();
+  area.appendChild(inp); area.appendChild(res);
+  wrap.appendChild(bt); wrap.appendChild(area); pai.appendChild(wrap);
+}
+function paAdiciona(k, d, a) {
+  dlg('Marcar que ' + a.n + ' treinou com a gente em ' + paFd(d) + '? Ele passa a contar como presente. O registro fica guardado e dá para desfazer.', { ok: 'Treinou com a gente', input: 'Motivo (opcional): GPS desligado, relógio sem sinal…' }).then(function (v) {
+    if (v === null || v === false) return;
+    call('presAdd', { data: d, treino: k, nome: a.n, fid: a.f || '', tp: a.t || '', acao: 'add', motivo: typeof v === 'string' ? v : '' }).then(function () {
+      return call('presAlunos', {}, true).then(function (r) { paInit(r); paDesenha(); });
+    }).then(function () { aviso('Presença registrada.'); }).catch(function (e) { aviso(e.message); });
+  });
+}
 function paPickDay(r, d, i, key) {
   PA.sel = key; paBuild();
   var x = paCell(r.k, d) || { c: [], p: [] }, pn = $('paPn'); pn.innerHTML = '';
@@ -1841,6 +1877,7 @@ function paBuildDia(tb) {
     c.appendChild(ns);
     if (x && x.g) c.appendChild(paEl('div', 'pa-pass', 'Uma turma de ' + x.g + ' chegou junta fora da janela.'));
     paPassou(c, r.k, d, x);
+    paAddBox(c, r.k, d, x);
     box.appendChild(c);
   });
   if (!algum) box.appendChild(paEl('div', 'pa-panel pa-hint', 'Sem treino presencial neste dia.'));
