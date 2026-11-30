@@ -235,10 +235,12 @@ function micInit(id) {
   var mb = document.createElement('div'); mb.style.cssText = 'height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;margin-top:4px';
   var lvl = document.createElement('div'); lvl.style.cssText = 'height:100%;width:0;background:#2a9d4a;transition:width .08s'; mb.appendChild(lvl);
   var mtx = document.createElement('div'); mt.appendChild(mtx); mt.appendChild(mb);
+  var trc = document.createElement('div'); trc.className = 'small muted'; trc.style.cssText = 'margin-top:6px;word-break:break-word'; mt.appendChild(trc); var evs = [];
+  function tr(n) { evs.push(n); if (evs.length > 14) evs.shift(); trc.textContent = 'Diagnóstico do ditado: ' + evs.join(' › '); }
   var ms = null, mac = null, man = null, mraf = 0, mpico = 0, mchk = null;
   function medOff() { if (mraf) cancelAnimationFrame(mraf); mraf = 0; clearTimeout(mchk); mchk = null; try { if (ms) ms.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { if (mac) mac.close(); } catch (e) {} ms = mac = man = null; mt.style.display = 'none'; lvl.style.width = '0'; }
   function medOn() {
-    mt.style.display = 'block'; mtx.style.color = ''; mtx.textContent = 'Verificando o microfone do computador…'; mpico = 0;
+    mt.style.display = 'block'; evs = []; tr('início'); mtx.style.color = ''; mtx.textContent = 'Verificando o microfone do computador…'; mpico = 0;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { mtx.textContent = 'Este navegador não deixa medir o microfone.'; return; }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
       if (!want) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
@@ -273,25 +275,27 @@ function micInit(id) {
   function inicia() {
     rec = new SR(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
     guarda(); var me = rec; base = ta.value ? ta.value.replace(/\s+$/, '') + ' ' : ''; fin = ''; ultIni = Date.now();
-    rec.onaudiostart = function () { aud = true; };
+    rec.onaudiostart = function () { aud = true; tr('áudio'); };
+    rec.onsoundstart = function () { tr('som'); };
+    rec.onspeechstart = function () { tr('fala'); last = Date.now(); setInd('#d92b2b', '🔴 Ouvindo sua voz…'); };
     rec.onstart = function () { last = Date.now(); setInd('#e0a000', '🎙 Microfone ligado — pode falar'); };
-    rec.onspeechstart = function () { last = Date.now(); setInd('#d92b2b', '🔴 Ouvindo sua voz…'); };
     rec.onspeechend = function () { setInd('#e0a000', '🎙 Microfone ligado — aguardando você falar'); };
     rec.onresult = function (ev) {
       if (rec !== me) return;
-      last = Date.now(); abortN = 0; var tmp = '';
+      last = Date.now(); abortN = 0; var tmp = ''; tr('resultado' + (ev.results[ev.results.length - 1].isFinal ? ' final' : '') + ' (' + String(ev.results[ev.results.length - 1][0].transcript || '').length + ' letras)');
       for (var i = ev.resultIndex; i < ev.results.length; i++) { var t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += cap(t) + ' '; else tmp += t; }
       ta.value = base + fin + tmp; ta.scrollTop = ta.scrollHeight; live.textContent = tmp ? '“' + tmp + '”' : '';
       setInd('#d92b2b', '🔴 Ouvindo sua voz…');
     };
     rec.onerror = function (ev) {
+      tr('erro ' + ev.error);
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { parar(); setInd('#d92b2b', 'O microfone está bloqueado. Toque no cadeado ao lado do endereço do site, escolha Microfone > Permitir e recarregue a página. No Mac/Windows, confira também se o navegador tem permissão de microfone nas configurações do sistema.'); }
       else if (ev.error === 'audio-capture') { parar(); setInd('#d92b2b', 'Não encontrei nenhum microfone neste computador. Conecte um microfone ou escolha a entrada de áudio nas configurações do sistema.'); }
       else if (ev.error === 'network') { parar(); setInd('#d92b2b', 'O ditado precisa de internet e não conseguiu conectar. Tente de novo.'); }
       else if (ev.error === 'aborted') { abortN++; }
       else if (ev.error !== 'no-speech') { setInd('#d92b2b', 'Erro no microfone (' + ev.error + ').'); }
     };
-    rec.onend = function () { rec = null; if (want && Date.now() - ultIni < 2000 && !aud) { abortN++; } if (want && abortN >= 3) { parar(); setInd('#d92b2b', 'O Chrome desligou o microfone sozinho várias vezes. Quase sempre é outro programa ou outra aba usando o microfone (Meet, Zoom, WhatsApp Web, outra aba do app). Feche esses e toque em Falar de novo. Se continuar, confira o microfone escolhido no ícone da barra de endereço.'); return; } if (want) { setTimeout(function () { if (want) { try { inicia(); } catch (e) { parar(); } } }, 200); } };
+    rec.onend = function () { tr('fim'); rec = null; if (want && Date.now() - ultIni < 2000 && !aud) { abortN++; } if (want && abortN >= 3) { parar(); setInd('#d92b2b', 'O Chrome desligou o microfone sozinho várias vezes. Quase sempre é outro programa ou outra aba usando o microfone (Meet, Zoom, WhatsApp Web, outra aba do app). Feche esses e toque em Falar de novo. Se continuar, confira o microfone escolhido no ícone da barra de endereço.'); return; } if (want) { setTimeout(function () { if (want) { try { inicia(); } catch (e) { parar(); } } }, 200); } };
     rec.start();
   }
   bt.onclick = function () {
