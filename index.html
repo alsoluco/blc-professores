@@ -237,7 +237,7 @@ function micInit(id) {
   var mtx = document.createElement('div'); mt.appendChild(mtx); mt.appendChild(mb);
   var trc = document.createElement('div'); trc.className = 'small muted'; trc.style.cssText = 'margin-top:6px;word-break:break-word'; mt.appendChild(trc); var evs = [];
   function tr(n) { evs.push(n); if (evs.length > 14) evs.shift(); trc.textContent = 'Diagnóstico do ditado: ' + evs.join(' › '); }
-  var ms = null, mac = null, man = null, mraf = 0, mpico = 0, mchk = null;
+  var semRes = null, gotRes = false, ms = null, mac = null, man = null, mraf = 0, mpico = 0, mchk = null;
   function medOff() { if (mraf) cancelAnimationFrame(mraf); mraf = 0; clearTimeout(mchk); mchk = null; try { if (ms) ms.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { if (mac) mac.close(); } catch (e) {} ms = mac = man = null; mt.style.display = 'none'; lvl.style.width = '0'; }
   function medOn() {
     mt.style.display = 'block'; evs = []; tr('início'); mtx.style.color = ''; mtx.textContent = 'Verificando o microfone do computador…'; mpico = 0;
@@ -277,12 +277,12 @@ function micInit(id) {
     guarda(); var me = rec; base = ta.value ? ta.value.replace(/\s+$/, '') + ' ' : ''; fin = ''; ultIni = Date.now();
     rec.onaudiostart = function () { aud = true; tr('áudio'); };
     rec.onsoundstart = function () { tr('som'); };
-    rec.onspeechstart = function () { tr('fala'); last = Date.now(); setInd('#d92b2b', '🔴 Ouvindo sua voz…'); };
+    rec.onspeechstart = function () { tr('fala'); last = Date.now(); setInd('#d92b2b', '🔴 Ouvindo sua voz…'); clearTimeout(semRes); semRes = setTimeout(function () { if (want && !gotRes) { mtx.style.color = '#d92b2b'; mtx.textContent = 'O Chrome ouve você, mas o serviço de voz do Google não devolve o texto. Isso vem do computador, não do app: costuma ser VPN, antivírus/firewall, extensão do Chrome ou rede da empresa bloqueando o serviço de voz. Teste em uma janela anônima (Ctrl+Shift+N) e, se também não funcionar, teste a página google.com/intl/pt-BR/chrome/demos/speech.html. Enquanto isso, use o ditado do Windows: clique no campo e aperte Windows + H.'; } }, 7000); };
     rec.onstart = function () { last = Date.now(); setInd('#e0a000', '🎙 Microfone ligado — pode falar'); };
     rec.onspeechend = function () { setInd('#e0a000', '🎙 Microfone ligado — aguardando você falar'); };
     rec.onresult = function (ev) {
       if (rec !== me) return;
-      last = Date.now(); abortN = 0; var tmp = ''; tr('resultado' + (ev.results[ev.results.length - 1].isFinal ? ' final' : '') + ' (' + String(ev.results[ev.results.length - 1][0].transcript || '').length + ' letras)');
+      last = Date.now(); abortN = 0; gotRes = true; clearTimeout(semRes); var tmp = ''; tr('resultado' + (ev.results[ev.results.length - 1].isFinal ? ' final' : '') + ' (' + String(ev.results[ev.results.length - 1][0].transcript || '').length + ' letras)');
       for (var i = ev.resultIndex; i < ev.results.length; i++) { var t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += cap(t) + ' '; else tmp += t; }
       ta.value = base + fin + tmp; ta.scrollTop = ta.scrollHeight; live.textContent = tmp ? '“' + tmp + '”' : '';
       setInd('#d92b2b', '🔴 Ouvindo sua voz…');
@@ -301,7 +301,7 @@ function micInit(id) {
   bt.onclick = function () {
     if (!SR) { setInd('#d92b2b', 'Este navegador não tem ditado por voz. No computador use o Google Chrome ou o Microsoft Edge; no iPhone, o microfone do teclado.'); return; }
     if (want) { parar(); setInd('#2a9d4a', 'Gravação parada. Toque em Falar para continuar.'); return; }
-    want = true; aud = false; abortN = 0; t0 = Date.now(); visual(true); medOn(); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+    want = true; aud = false; gotRes = false; abortN = 0; t0 = Date.now(); visual(true); medOn(); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
     try { inicia(); } catch (e) { parar(); return; }
     tm = setInterval(function () { var n = Math.round((Date.now() - last) / 1000); if (want && !aud && Date.now() - t0 > 5000) { setInd('#d92b2b', '⚠ O Chrome não está recebendo áudio do microfone. Veja se o microfone certo está escolhido (ícone na barra de endereço) e se outro programa ou aba o está usando.'); } else if (want && n >= 6 && !/🔴/.test(ind.textContent)) setInd('#e0a000', '⚠ Não estou captando voz há ' + n + ' s. Fale mais perto do celular.'); }, 1000);
   };
