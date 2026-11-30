@@ -908,9 +908,11 @@ function desenhaAtleta(r) {
       '<div class="muted small">Nenhum treino presencial registrado desde 03/08 (leitura do TrainingPeaks).</div>') + '</div>' +
     (S.perfil === 'Admin' ? '<button class="btn btn-sm" onclick="editarAtleta()">Editar dados do atleta</button> ' : '') +
     (S.perfil === 'Admin' ? '<button class="btn btn-sm" onclick="statusAtleta(\'' + esc(f['ID']) + '\',' + (f['Status'] === 'Inativo') + ')">' + (f['Status'] === 'Inativo' ? 'Reativar atleta' : 'Marcar atleta como inativo') + '</button>' : '') +
+    (S.perfil === 'Admin' ? ' <button class="btn btn-sm" id="saFichaBtn" hidden>Alertas de saúde</button>' : '') +
     '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer>');
 
   frCarrega(f['ID']);
+  if (S.perfil === 'Admin') saudeFichaEstado(f['ID'], f['Nome'] || '');
   S.fm = {}; ligaChips('fchips', S.fm);
   ligaArroba('tx'); micInit('tx');
   $('pr').onchange = function () { $('pc').className = 'chk' + ($('pr').checked ? ' on' : ''); };
@@ -2648,7 +2650,7 @@ function fbZapSv() {
 function saudeTela() {
   S.aba2 = 'sau'; SA.aba = 'pend'; SA.sec = 'alerta';
   app(head(userBar()) + '<div class="spin">Carregando alertas de saúde…</div>');
-  call('saudeAlertas', {}).then(function (r) { SA.itens = r.itens || []; SA.data = r.data || ''; saudeDesenha(r.vazio); })
+  call('saudeAlertas', {}).then(function (r) { SA.itens = r.itens || []; SA.inativos = r.inativos || []; SA.data = r.data || ''; saudeDesenha(r.vazio); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="saudeTela()">Tentar de novo</button>'); });
 }
 function saudeDesenha(vazio) {
@@ -2657,6 +2659,20 @@ function saudeDesenha(vazio) {
     '<div id="saAbas" class="row" style="gap:6px;flex-wrap:wrap"></div>' +
     '<div id="saBox" style="display:flex;flex-direction:column;gap:12px"></div></div>');
   var box = $('saBox');
+  if ((SA.inativos || []).length || SA.aba === 'ina') {
+    var bI = paEl('button', 'btn btn-sm' + (SA.aba === 'ina' ? ' btn-green' : ''), (SA.aba === 'ina' ? '← Voltar aos alertas · ' : '') + 'Atletas inativos (' + (SA.inativos || []).length + ')'); bI.type = 'button';
+    bI.onclick = function () { SA.aba = SA.aba === 'ina' ? 'pend' : 'ina'; saudeDesenha(); }; $('saAbas').appendChild(bI);
+  }
+  if (SA.aba === 'ina') {
+    var ina = SA.inativos || [];
+    if (!ina.length) box.appendChild(paEl('div', 'pa-panel pa-hint', 'Nenhum atleta inativo. Atletas inativos não geram alertas de saúde.'));
+    ina.forEach(function (a) {
+      var c = paEl('div', 'pa-al'); var ln = paEl('div', 'row'); ln.style.cssText = 'align-items:center;justify-content:space-between;gap:8px';
+      var tx = paEl('div', '', ''); tx.appendChild(paEl('b', '', a.nome)); tx.appendChild(paEl('div', 'pa-hint', (a.quando ? 'Inativo desde ' + a.quando : '') + (a.quem ? ' por ' + a.quem : '') + (a.motivo ? ' · ' + a.motivo : ''))); ln.appendChild(tx);
+      var br = paEl('button', 'btn btn-sm', 'Reativar'); br.type = 'button'; br.onclick = function () { saudeAtiva(a.tp, a.nome); }; ln.appendChild(br); c.appendChild(ln); box.appendChild(c);
+    });
+    return;
+  }
   if (!SA.itens.length) { box.appendChild(paEl('div', 'pa-panel pa-hint', vazio ? 'Ainda não há análise de saúde. Ela é gerada pela leitura diária das 8h40.' : 'Nenhum atleta com variação de HRV acima de 10% nesta análise.')); return; }
   var ord = { 'Queda 2 dias': 1, 'Queda': 0, 'Alta': 2 };
   SA.itens.sort(function (a, b) { return (a.contato && a.contato.tipo === 'Ignorado' ? 1 : 0) - (b.contato && b.contato.tipo === 'Ignorado' ? 1 : 0) || (b.pri ? 1 : 0) - (a.pri ? 1 : 0) || (a.contato ? 1 : 0) - (b.contato ? 1 : 0) || (ord[a.tipo] || 0) - (ord[b.tipo] || 0) || Math.abs(b.hrvV || 0) - Math.abs(a.hrvV || 0); });
@@ -2693,7 +2709,7 @@ function saudeDesenha(vazio) {
       c.style.opacity = '.65';
       c.appendChild(paEl('div', 'pa-hint', 'HRV ' + saFmt(x.hrvV, '%') + ' · FC de repouso ' + saFmt(x.fcV, '%') + ' · body battery ' + saFmt(x.bbV, '%')));
       var ic = paEl('div', '', 'Alerta ignorado em ' + x.contato.quando + (x.contato.motivo ? ' · Motivo: ' + x.contato.motivo : '')); ic.style.cssText = 'font-weight:600;font-size:.78rem'; c.appendChild(ic);
-      var rwi = paEl('div', 'row'); var bi = paEl('button', 'btn btn-sm', 'Reabrir alerta'); bi.type = 'button'; bi.onclick = function () { saudeReab(idx); }; rwi.appendChild(bi); c.appendChild(rwi); box.appendChild(c); return;
+      var rwi = paEl('div', 'row'); var bi = paEl('button', 'btn btn-sm', 'Reabrir alerta'); bi.type = 'button'; bi.onclick = function () { saudeReab(idx); }; rwi.appendChild(bi); var bn = paEl('button', 'btn btn-sm', 'Atleta inativo'); bn.type = 'button'; bn.onclick = function () { saudeInat(idx); }; rwi.appendChild(bn); c.appendChild(rwi); box.appendChild(c); return;
     }
     var v = paEl('div', ''); v.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;font-size:.82rem';
     v.innerHTML = '<div><span class="pa-hint">HRV (7 dias)</span><br>' + saFmt(x.hrv) + ' <span class="pa-hint">base ' + saFmt(x.hrvB) + '</span><br>' + saVar(x.hrvV, 1) + '</div>' +
@@ -2717,28 +2733,54 @@ function saudeDesenha(vazio) {
     bt('WhatsApp + e-mail', 'btn-green', function (b) { saZapEmail(idx, ta, b); });
     bt('Ignorar alerta', '', function () { saudeIgn(idx); });
     if (x.fid) bt('Abrir ficha', '', function () { abrir(x.fid); });
+    bt('Atleta inativo', '', function () { saudeInat(idx); });
     c.appendChild(rw); box.appendChild(c);
   });
+}
+function saudeRecarrega() { return call('saudeAlertas', {}, true).then(function (r) { SA.itens = r.itens || []; SA.inativos = r.inativos || []; saudeDesenha(); }); }
+function saudeInat(i) {
+  var x = SA.itens[i];
+  dlg('Marcar ' + x.nome + ' como inativo? Os alertas de saúde dele deixam de aparecer aqui e na análise diária, até você reativar (aqui, na aba "Atletas inativos", ou na ficha do atleta).', { ok: 'Marcar como inativo', input: 'Motivo (opcional)' }).then(function (v) {
+    if (v === null || v === false) return;
+    call('saudeInativo', { tp: x.id, nome: x.nome, ativo: false, motivo: String(v || '') }).then(function () { aviso(x.nome + ' marcado como inativo.'); if (SA.aba === 'ina') SA.aba = 'pend'; return saudeRecarrega(); }).catch(function (e) { aviso(e.message); });
+  });
+}
+function saudeAtiva(tp, nome) {
+  call('saudeInativo', { tp: tp, ativo: true }).then(function () { aviso(nome + ' voltou a receber alertas de saúde.'); return saudeRecarrega(); }).catch(function (e) { aviso(e.message); });
+}
+function saudeFichaToggle(fid, nome, inativo) {
+  if (inativo) { call('saudeInativo', { fid: fid, ativo: true }).then(function () { aviso('Alertas de saúde reativados.'); saudeFichaEstado(fid, nome); }).catch(function (e) { aviso(e.message); }); return; }
+  dlg('Desligar os alertas de saúde de ' + nome + '? Ele deixa de aparecer em Saúde dos atletas e na análise diária, até você reativar aqui.', { ok: 'Desligar alertas', input: 'Motivo (opcional)' }).then(function (v) {
+    if (v === null || v === false) return;
+    call('saudeInativo', { fid: fid, nome: nome, ativo: false, motivo: String(v || '') }).then(function () { aviso('Alertas de saúde desligados.'); saudeFichaEstado(fid, nome); }).catch(function (e) { aviso(e.message); });
+  });
+}
+function saudeFichaEstado(fid, nome) {
+  var b = $('saFichaBtn'); if (!b) return;
+  call('saudeInativo', { fid: fid }, true).then(function (r) {
+    b.textContent = r.inativo ? 'Reativar alertas de saúde' + (r.desde ? ' (desligados desde ' + r.desde + ')' : '') : 'Desligar alertas de saúde (atleta inativo)';
+    b.onclick = function () { saudeFichaToggle(fid, nome, r.inativo); }; b.hidden = false;
+  }).catch(function () { b.hidden = true; });
 }
 function saudeIgn(i) {
   var x = SA.itens[i];
   dlg('Ignorar o alerta de ' + x.nome + '? O alerta fica registrado e nenhuma mensagem é enviada ao atleta.', { ok: 'Ignorar', input: 'Motivo (opcional)' }).then(function (v) {
     if (v === null || v === false) return;
     call('saudeContato', { id: x.id, nome: x.nome, alerta: x.tipo, msg: String(v || ''), tipo: 'Ignorado' }).then(function () {
-      return call('saudeAlertas', {}, true).then(function (r) { SA.itens = r.itens || []; saudeDesenha(); });
+      return call('saudeAlertas', {}, true).then(function (r) { SA.itens = r.itens || []; SA.inativos = r.inativos || []; saudeDesenha(); });
     }).catch(function (e) { aviso(e.message); });
   });
 }
 function saudeReab(i) {
   var x = SA.itens[i];
   call('saudeContato', { id: x.id, nome: x.nome, alerta: x.tipo, msg: '', tipo: 'Reaberto' }).then(function () {
-    return call('saudeAlertas', {}, true).then(function (r) { SA.itens = r.itens || []; saudeDesenha(); });
+    return call('saudeAlertas', {}, true).then(function (r) { SA.itens = r.itens || []; SA.inativos = r.inativos || []; saudeDesenha(); });
   }).catch(function (e) { aviso(e.message); });
 }
 function saudeReg(i, tipo) {
   var x = SA.itens[i];
   return call('saudeContato', { id: x.id, nome: x.nome, alerta: x.tipo, msg: x.msg, tipo: tipo }).then(function () {
-    aviso('Contato registrado.'); return call('saudeAlertas', {}, true).then(function (r) { SA.itens = r.itens || []; saudeDesenha(); });
+    aviso('Contato registrado.'); return call('saudeAlertas', {}, true).then(function (r) { SA.itens = r.itens || []; SA.inativos = r.inativos || []; saudeDesenha(); });
   }).catch(function (e) { aviso(e.message); });
 }
 var SA_LINHA_EMAIL = 'Confira seu e-mail para verificar os gráficos de saúde.';
