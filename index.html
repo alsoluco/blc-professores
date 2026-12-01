@@ -2940,7 +2940,7 @@ function saZapEmail(i, ta, b) {
       return p.then(function (r) {
         b.disabled = false;
         if (temZap) { ta.value = zap; x.msg = zap; window.open('https://wa.me/' + fn + '?text=' + encodeURIComponent(zap), '_blank'); }
-        var msg = (temEm ? 'E-mail enviado para ' + r.para + '. ' : 'Atleta sem e-mail: só o WhatsApp foi aberto. ') + (temZap ? 'WhatsApp aberto.' : 'Sem telefone: o WhatsApp não foi aberto.') + (nota ? ' ' + nota : '');
+        var msg = (temEm ? 'E-mail enviado para ' + r.para + '.' + (r.cc ? ' Cópia enviada ao Caio.' : '') + ' ' : 'Atleta sem e-mail: só o WhatsApp foi aberto. ') + (temZap ? 'WhatsApp aberto.' : 'Sem telefone: o WhatsApp não foi aberto.') + (nota ? ' ' + nota : '');
         return aviso(msg).then(function () { if (!temEm && temZap) return saudeReg(i, 'Enviada'); return call('saudeAlertas', {}, true).then(function (rr) { SA.itens = rr.itens || []; saudeDesenha(); }); });
       }).catch(function (e) {
         b.disabled = false;
@@ -3084,15 +3084,17 @@ function limPedidoBloco(c, x, idx, semBotao) {
 }
 function limPedir(i) {
   var x = LM.itens[i];
+  if (x.mod === 'Other' && !x.modOutro) { aviso('Escolha antes a modalidade deste treino (campo acima dos botões).'); return; }
   dlg('Pedir para mudar no TrainingPeaks o limiar de ' + x.nome + ' (' + x.rot + ') para ' + x.novoT + '? A rotina diária das 8h40 aplica. Se não rodar, peça ao Claude. Você verá aqui se foi feito ou não.', { ok: 'Pedir mudança' }).then(function (v) {
     if (v === null || v === false) return;
-    call('limPedir', { id: x.id }).then(function (r) { aviso(r.ja ? 'Já existe pedido para este limiar.' : 'Pedido registrado.'); return limRecarrega(); }).catch(function (e) { aviso(e.message); });
+    call('limPedir', { id: x.id, modOutro: x.modOutro || '' }).then(function (r) { aviso(r.ja ? 'Já existe pedido para este limiar.' : 'Pedido registrado.'); return limRecarrega(); }).catch(function (e) { aviso(e.message); });
   });
 }
 function limPedCancela(i) {
   var x = LM.itens[i];
   call('limPedCancela', { id: x.id }).then(function () { aviso('Pedido cancelado.'); return limRecarrega(); }).catch(function (e) { aviso(e.message); });
 }
+function podePedirOutra(x) { return !!x.pedivel && (!x.pedido || x.pedido.status === 'Falhou'); }
 function limCard(x, idx, box, aba) {
   var c = paEl('div', 'pa-al ' + (aba === 'pend' ? 'yel' : ''));
   var t = paEl('div', 'ttl'); t.appendChild(paEl('b', '', x.nome)); t.appendChild(paEl('span', 'tag w', x.rot)); if (x.pasta) t.appendChild(paEl('span', 'tag w', x.pasta)); c.appendChild(t);
@@ -3123,6 +3125,14 @@ function limCard(x, idx, box, aba) {
       var al = paEl('div', 'pa-hint', emDuv ? 'O gráfico tem um trecho suspeito. O texto abaixo já pergunta ao atleta se usou FC no punho ou cinta no peito e se o trecho foi esforço real. Ele só recebe as zonas depois da resposta.' : 'Você escolheu o texto padrão, com as zonas novas, sem a pergunta sobre o gráfico.');
       al.style.cssText = 'border-left:3px solid #ff6b6b;padding-left:10px;margin:6px 0'; c.appendChild(al);
       var bm = paEl('button', 'btn btn-sm', emDuv ? 'Usar o texto padrão com as zonas (sem a pergunta)' : 'Voltar ao texto com a pergunta'); bm.type = 'button'; bm.onclick = function () { limModo(idx); }; c.appendChild(bm);
+    }
+    if (x.mod === 'Other' && podePedirOutra(x)) {
+      var sl = paEl('div', 'row'); sl.style.cssText = 'align-items:center;gap:8px;margin:6px 0';
+      sl.appendChild(paEl('span', 'pa-hint', 'Que modalidade é este treino ("Other" no TrainingPeaks)?'));
+      var se = document.createElement('select'); se.setAttribute('aria-label', 'Modalidade do treino');
+      ['', 'Remo', 'Caminhada', 'Musculação / força', 'Esqui / patinação', 'Ciclismo indoor', 'Outra'].forEach(function (o) { var op = document.createElement('option'); op.value = o; op.textContent = o || 'Escolha…'; if (o === (x.modOutro || '')) op.selected = true; se.appendChild(op); });
+      se.onchange = function () { LM.itens[idx].modOutro = se.value; };
+      sl.appendChild(se); c.appendChild(sl);
     }
     var ta = document.createElement('textarea'); ta.value = x.texto; ta.rows = 7; ta.setAttribute('aria-label', 'Texto do e-mail para ' + x.nome);
     ta.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;font-size:.9rem;padding:10px;border-radius:10px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;resize:vertical;margin:6px 0';
@@ -3210,6 +3220,7 @@ function limModo(i) {
 function limEnvia(i) {
   var x = LM.itens[i];
   if (!String(x.texto || '').trim()) { aviso('Escreva o texto do e-mail antes de enviar.'); return; }
+  if (x.mod === 'Other' && x.pedivel && !x.modOutro && (!x.pedido || x.pedido.status === 'Falhou')) { aviso('Escolha antes a modalidade deste treino (campo acima dos botões).'); return; }
   var xid = x.id, emDuvida = x.duvida && x.modo !== 'padrao' && x.treino, pedir = !!x.pedivel && !emDuvida && (!x.pedido || x.pedido.status === 'Falhou');
   dlg('Enviar o e-mail para ' + x.nome + (x.email ? ' (' + x.email + ')' : '') + ', em nome da BLC?' + (pedir ? ' Também vou pedir a mudança do limiar para ' + x.novoT + ' no TrainingPeaks (a rotina diária aplica).' : ''), { ok: pedir ? 'Enviar e mudar no TP' : 'Enviar e-mail' }).then(function (v) {
     if (!v) return;
@@ -3221,13 +3232,13 @@ function limEnvia(i) {
     }
     carrega('Montando o card e enviando…');
     var pn = String(x.nome).split(' ')[0]; pn = pn.charAt(0).toUpperCase() + pn.slice(1).toLowerCase();
-    var card = { etiqueta: 'Novo limiar', grupo: x.mod === 'Bike' ? 'Bike' : 'Corrida', titulo: x.nova.titulo, lim: x.nova.limiar, linhas: x.nova.linhas.map(function (l) { return [l[0], l[1]]; }) };
+    var card = { etiqueta: 'Novo limiar', grupo: x.mod === 'Bike' ? 'Bike' : x.mod === 'Swim' ? 'Natação' : x.mod === 'Other' ? 'Treino' : 'Corrida', titulo: x.nova.titulo, lim: x.nova.limiar, linhas: x.nova.linhas.map(function (l) { return [l[0], l[1]]; }) };
     lzCard(card, pn).catch(function () { return ''; }).then(function (img) { return limAcao(i, 'Enviado', '', x.texto, img); })
       .then(function (r) {
         if (!(r && r.ok)) { carregaFim(); return; }
         var msg = 'E-mail enviado com o card de stories. Registro salvo' + (x.fid ? ' na ficha do atleta.' : '.');
         if (!pedir) { carregaFim(); aviso(msg); return; }
-        return call('limPedir', { id: xid }).then(function (q) { carregaFim(); aviso(msg + (q.ja ? ' Já havia pedido de mudança no TrainingPeaks.' : ' Pedido de mudança no TrainingPeaks registrado.')); return limRecarrega(); }, function (e2) { carregaFim(); aviso(msg + ' Mas NÃO consegui registrar o pedido no TrainingPeaks (' + e2.message + '). Use "Só mudar no TrainingPeaks" na aba de e-mails enviados.'); });
+        return call('limPedir', { id: xid, modOutro: x.modOutro || '' }).then(function (q) { carregaFim(); aviso(msg + (q.ja ? ' Já havia pedido de mudança no TrainingPeaks.' : ' Pedido de mudança no TrainingPeaks registrado.')); return limRecarrega(); }, function (e2) { carregaFim(); aviso(msg + ' Mas NÃO consegui registrar o pedido no TrainingPeaks (' + e2.message + '). Use "Só mudar no TrainingPeaks" na aba de e-mails enviados.'); });
       }, function (e) { carregaFim(); aviso(e.message); });
   });
 }
