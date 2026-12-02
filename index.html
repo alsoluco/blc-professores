@@ -936,13 +936,14 @@ function desenhaAtleta(r) {
     '<div class="card"><div class="eyebrow">Presença nos treinos da equipe' + (r.presencas.length ? ' · ' + r.presencas.length + ' desde 03/08' : '') + '</div>' +
     (r.presencas.length ? r.presencas.slice(0, 15).map(function (p) { return '<div class="hist"><div class="meta">' + esc(p.data) + (p.inicio ? ' · início ' + esc(p.inicio) : '') + '</div><div class="txt">' + esc(p.local) + (p.duracao ? ' · ' + esc(p.duracao) + ' min' : '') + (p.modalidade ? ' · ' + esc(p.modalidade) : '') + '</div></div>'; }).join('') :
       '<div class="muted small">Nenhum treino presencial registrado desde 03/08 (leitura do TrainingPeaks).</div>') + '</div>' +
+    (S.perfil === 'Admin' ? '<div class="card" id="atlFichaBox"><div class="eyebrow">Acesso do atleta ao app</div><div class="muted small">Carregando…</div></div>' : '') +
     (S.perfil === 'Admin' ? '<button class="btn btn-sm" onclick="editarAtleta()">Editar dados do atleta</button> ' : '') +
     (S.perfil === 'Admin' ? '<button class="btn btn-sm" onclick="statusAtleta(\'' + esc(f['ID']) + '\',' + (f['Status'] === 'Inativo') + ')">' + (f['Status'] === 'Inativo' ? 'Reativar atleta' : 'Marcar atleta como inativo') + '</button>' : '') +
     (S.perfil === 'Admin' ? ' <button class="btn btn-sm" id="saFichaBtn" hidden>Alertas de saúde</button>' : '') +
     '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer>');
 
   frCarrega(f['ID']);
-  if (S.perfil === 'Admin') saudeFichaEstado(f['ID'], f['Nome'] || '');
+  if (S.perfil === 'Admin') { saudeFichaEstado(f['ID'], f['Nome'] || ''); atlFichaCarrega(f['ID']); }
   S.fm = {}; ligaChips('fchips', S.fm);
   ligaArroba('tx'); micInit('tx');
   $('pr').onchange = function () { $('pc').className = 'chk' + ($('pr').checked ? ' on' : ''); };
@@ -4925,6 +4926,20 @@ function atlVerDesenha() {
 function atlVerComo(i) { var a = AT.lista[i]; AT.prev = { tp: a.tp, nome: a.nome }; AT.aba = 'ini'; atlTela(); }
 function atlSairVer() { AT.prev = null; AT.d = null; atlVer(); }
 function atlAcesso(i, ativo) { call('atlAcessoSet', { email: AT.lista[i].email, ativo: ativo }).then(function (r) { AT.lista = r.itens; atlVerDesenha(); }).catch(function (e) { aviso(e.message); }); }
+/* ficha: acesso do atleta ao app */
+function atlFichaCarrega(id) {
+  call('atlFichaEstado', { id: id }, true).then(function (r) {
+    var b = $('atlFichaBox'); if (!b) return;
+    b.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center"><div class="eyebrow">Acesso do atleta ao app</div><span class="tag' + (r.ativo ? ' g' : '') + '">' + (r.ativo ? 'Liberado' : 'Sem acesso') + '</span></div>' +
+      '<div class="small muted">' + (r.email ? 'Entra com o e-mail ' + esc(r.email) + ' e um código enviado só quando ele pedir.' : 'Sem e-mail na ficha: cadastre o e-mail para liberar.') + (r.ultimo ? ' Último acesso: ' + esc(r.ultimo) + '.' : '') + '</div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm' + (r.ativo ? '' : ' btn-green') + '" onclick="atlFichaToggle(\'' + esc(id) + '\',' + (!r.ativo) + ')">' + (r.ativo ? 'Bloquear acesso' : 'Liberar acesso ao app do atleta') + '</button>' +
+      (r.tp ? '<button type="button" class="btn btn-sm" onclick="atlVerTp(\'' + esc(r.tp) + '\',\'' + esc(r.nome) + '\')">Ver como atleta</button>' : '') + '</div>';
+  }).catch(function () { var b = $('atlFichaBox'); if (b) b.style.display = 'none'; });
+}
+function atlFichaToggle(id, ativo) {
+  call('atlFichaSet', { id: id, ativo: ativo }).then(function () { atlFichaCarrega(id); aviso(ativo ? 'Acesso liberado. Nenhum e-mail foi enviado ao atleta.' : 'Acesso bloqueado.'); }).catch(function (e) { aviso(e.message); });
+}
+function atlVerTp(tp, nome) { AT.prev = { tp: tp, nome: nome }; AT.aba = 'ini'; atlTela(); }
 /* feedback: liberar ao atleta */
 function atlFbBox() {
   var D = FB.det, f = D.r.feedbacks[D.i], box = $('fbAtl'); if (!box || !f) return;
