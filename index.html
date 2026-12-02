@@ -4892,12 +4892,17 @@ function atlDias(dm) {
 }
 function atlDesenha() {
   var d = AT.d, abas = [['ini', 'Início', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['lim', 'Limiares', d.limiares.length], ['sau', 'Saúde', d.saude.length], ['pr', 'Provas', d.provas.length]];
-  var h = atlHead() + '<div><div class="eyebrow">' + esc(d.grupo || 'Atleta BLC') + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
+  var h = atlHead() + '<div><div class="eyebrow">' + esc(d.modalidade || 'Atleta BLC') + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
     '<div class="row" style="gap:6px;flex-wrap:wrap">' + abas.map(function (a) { return '<button type="button" class="btn btn-sm' + (AT.aba === a[0] ? ' btn-green' : '') + '" onclick="atlAba(\'' + a[0] + '\')">' + a[1] + (a[2] ? ' (' + a[2] + ')' : '') + '</button>'; }).join('') + '</div>';
   var vazio = function (t) { return '<div class="card"><div class="muted small">' + t + '</div></div>'; };
   if (AT.aba === 'ini') {
-    var prox = d.provas.filter(function (p) { return p.futura; })[0];
-    if (prox) { var n = atlDias(prox.data); h += '<div class="card"><div class="eyebrow">Próxima prova</div><h3>' + esc(prox.nome) + '</h3><div class="small muted">' + esc(prox.data) + (prox.local ? ' · ' + esc(prox.local) : '') + '</div>' + (n !== null && n >= 0 ? '<div style="font-size:1.6rem;font-weight:600;color:var(--green)">' + (n === 0 ? 'É hoje!' : 'Faltam ' + n + ' dia' + (n === 1 ? '' : 's')) + '</div>' : '') + '</div>'; }
+    h += '<div class="eyebrow" style="margin-top:6px">Próximas provas · até 1 ano</div>' + (d.proximas && d.proximas.length ? d.proximas.map(function (p) {
+      var n = atlDias(p.data);
+      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3>' + esc(p.nome) + '</h3>' + (p.prioridade ? '<span class="tag' + (p.prioridade === 'A' ? ' g' : '') + '">Prova ' + esc(p.prioridade) + '</span>' : '') + '</div>' +
+        '<div class="small muted">' + esc(p.data) + (p.tipo ? ' · ' + esc(p.tipo) : '') + '</div>' +
+        (n !== null && n >= 0 ? '<div style="font-size:1.3rem;font-weight:600;color:var(--green)">' + (n === 0 ? 'É hoje!' : 'Faltam ' + n + ' dia' + (n === 1 ? '' : 's')) + '</div>' : '') +
+        (p.objetivo ? '<div class="small"><span class="muted">Objetivo:</span> ' + esc(p.objetivo) + '</div>' : '<div class="small muted">Objetivo ainda não definido. Fale com o seu professor.</div>') + '</div>';
+    }).join('') : '<div class="card"><div class="muted small">Nenhuma prova cadastrada nos próximos 12 meses.</div></div>');
     var f0 = d.feedbacks[0];
     if (f0) h += '<div class="card"><div class="eyebrow">Último feedback · ' + fbFd(f0.ini) + ' a ' + fbFd(f0.fim) + '</div><div class="small" style="white-space:pre-wrap">' + esc(f0.msg.length > 320 ? f0.msg.slice(0, 320) + '…' : f0.msg) + '</div><button type="button" class="btn btn-sm" onclick="atlAba(\'fb\')">Ver feedback</button></div>';
     var ks = Object.keys(d.ficha);
@@ -4942,9 +4947,11 @@ function atlFichaCarrega(id) {
     b.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center"><div class="eyebrow">Acesso do atleta ao app</div><span class="tag' + (r.ativo ? ' g' : '') + '">' + (r.ativo ? 'Liberado' : 'Sem acesso') + '</span></div>' +
       '<div class="small muted">' + (r.email ? 'Entra com o e-mail ' + esc(r.email) + ' e um código enviado só quando ele pedir.' : 'Sem e-mail na ficha: cadastre o e-mail para liberar.') + (r.ultimo ? ' Último acesso: ' + esc(r.ultimo) + '.' : '') + '</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm' + (r.ativo ? '' : ' btn-green') + '" onclick="atlFichaToggle(\'' + esc(id) + '\',' + (!r.ativo) + ')">' + (r.ativo ? 'Bloquear acesso' : 'Liberar acesso ao app do atleta') + '</button>' +
-      (r.tp ? '<button type="button" class="btn btn-sm" onclick="atlVerTp(\'' + esc(r.tp) + '\',\'' + esc(r.nome) + '\')">Ver como atleta</button>' : '') + '</div>';
+      (r.tp ? '<button type="button" class="btn btn-sm" onclick="atlVerTp(\'' + esc(r.tp) + '\',\'' + esc(r.nome) + '\')">Ver como atleta</button>' : '') + '</div>' +
+      (r.tp ? '<div style="border-top:1px solid var(--line);padding-top:10px"><label for="atlMod">Modalidade que o atleta pratica (aparece no app dele)</label><div class="row" style="gap:6px;flex-wrap:wrap"><select id="atlMod">' + (r.modalidades || []).map(function (m) { return '<option' + (m === r.modalidade ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-sm" onclick="atlModSalva(\'' + esc(r.tp) + '\')">Salvar modalidade</button></div></div>' : '');
   }).catch(function () { var b = $('atlFichaBox'); if (b) b.style.display = 'none'; });
 }
+function atlModSalva(tp) { call('atlPerfilSet', { tp: tp, modalidade: $('atlMod').value }).then(function (r) { aviso('Modalidade salva: ' + r.modalidade + '.'); }).catch(function (e) { aviso(e.message); }); }
 function atlFichaToggle(id, ativo) {
   call('atlFichaSet', { id: id, ativo: ativo }).then(function () { atlFichaCarrega(id); aviso(ativo ? 'Acesso liberado. Nenhum e-mail foi enviado ao atleta.' : 'Acesso bloqueado.'); }).catch(function (e) { aviso(e.message); });
 }
