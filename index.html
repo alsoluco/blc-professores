@@ -4920,16 +4920,18 @@ function atlDesenha() {
 /* head coach: ver como atleta */
 function atlVer() {
   S.aba2 = 'atv'; app(head(userBar()) + '<div class="spin">Carregando…</div>');
-  call('atlAcessos').then(function (r) { AT.lista = r.itens; atlVerDesenha(); }).catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div>'); });
+  Promise.all([call('atlAcessos'), call('atlConfig')]).then(function (rr) { AT.lista = rr[0].itens; AT.aviso = !!rr[1].aviso; atlVerDesenha(); }).catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div>'); });
 }
 function atlVerDesenha() {
-  app(head(userBar()) + '<div><div class="eyebrow">Head coach</div><h2>Visão do <em>atleta</em></h2><p class="muted small" style="margin-top:8px">Veja exatamente o que o atleta vê. Liberar o acesso não envia e-mail: o atleta só recebe um código se ele mesmo pedir na tela de entrada. Feedbacks são liberados um a um, na ficha do feedback.</p></div>' +
+  app(head(userBar()) + '<div><div class="eyebrow">Head coach</div><h2>Visão do <em>atleta</em></h2><p class="muted small" style="margin-top:8px">Veja exatamente o que o atleta vê. Liberar o acesso não envia e-mail: o atleta só recebe um código se ele mesmo pedir na tela de entrada. O feedback aparece sozinho para quem tem acesso liberado.</p></div>' +
+    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div class="eyebrow">E-mail diário ao atleta</div><span class="tag' + (AT.aviso ? ' g' : '') + '">' + (AT.aviso ? 'Ligado' : 'Desligado') + '</span></div><div class="small muted">Depois que o feedback do atleta é gerado, ele recebe um e-mail pedindo para abrir o app e deixar comentários. Fica desligado até você ligar.</div><div><button type="button" class="btn btn-sm' + (AT.aviso ? '' : ' btn-green') + '" onclick="atlAvisoSet(' + (!AT.aviso) + ')">' + (AT.aviso ? 'Desligar e-mail diário' : 'Ligar e-mail diário') + '</button></div></div>' +
     AT.lista.map(function (a, i) {
       return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>' + esc(a.nome) + '</h3><span class="tag' + (a.ativo ? ' g' : '') + '">' + (a.ativo ? 'Acesso liberado' : 'Sem acesso') + '</span></div>' +
         '<div class="small muted">' + esc(a.email) + (a.ultimo ? ' · último acesso ' + esc(a.ultimo) : '') + '</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-green" onclick="atlVerComo(' + i + ')">Ver como atleta</button><button type="button" class="btn btn-sm" onclick="atlAcesso(' + i + ',' + (!a.ativo) + ')">' + (a.ativo ? 'Bloquear acesso' : 'Liberar acesso') + '</button></div></div>';
     }).join(''));
 }
+function atlAvisoSet(on) { call('atlConfigSet', { aviso: on }).then(function (r) { AT.aviso = r.aviso; atlVerDesenha(); }).catch(function (e) { aviso(e.message); }); }
 function atlVerComo(i) { var a = AT.lista[i]; AT.prev = { tp: a.tp, nome: a.nome }; AT.aba = 'ini'; atlTela(); }
 function atlSairVer() { AT.prev = null; AT.d = null; atlVer(); }
 function atlAcesso(i, ativo) { call('atlAcessoSet', { email: AT.lista[i].email, ativo: ativo }).then(function (r) { AT.lista = r.itens; atlVerDesenha(); }).catch(function (e) { aviso(e.message); }); }
@@ -4949,19 +4951,12 @@ function atlFichaToggle(id, ativo) {
 function atlVerTp(tp, nome) { AT.prev = { tp: tp, nome: nome }; AT.aba = 'ini'; atlTela(); }
 /* feedback: liberar ao atleta */
 function atlFbBox() {
-  var D = FB.det, f = D.r.feedbacks[D.i], box = $('fbAtl'); if (!box || !f) return;
+  var D = FB.det, box = $('fbAtl'); if (!box) return;
   call('atlLiberados', { tp: D.a.tp }, true).then(function (r) {
     if (!$('fbAtl')) return;
-    if (!r.acesso) { $('fbAtl').innerHTML = '<div class="small muted">Este atleta ainda não tem acesso à visão do atleta.</div>'; return; }
-    var lib = r.itens.filter(function (x) { return x.ini === f.ini && x.fim === f.fim; })[0], ativo = lib && lib.ativo;
-    $('fbAtl').innerHTML = '<div class="eyebrow">Visão do atleta' + (r.acessoAtivo ? '' : ' · acesso ainda bloqueado') + '</div>' +
-      (ativo ? '<div class="ok small">Liberado ao atleta em ' + esc(lib.em) + '. Para mudar o texto, edite a mensagem acima e libere de novo.</div>' : '<div class="small muted">Ainda não liberado ao atleta.</div>') +
-      '<div style="margin-top:8px"><button type="button" class="btn btn-sm btn-green" onclick="atlLiberar(false)">' + (ativo ? 'Atualizar e liberar de novo' : 'Salvar e liberar ao atleta') + '</button>' + (ativo ? ' <button type="button" class="btn btn-sm" onclick="atlLiberar(true)">Retirar do atleta</button>' : '') + '</div>';
+    $('fbAtl').innerHTML = !r.acesso ? '<div class="small muted">Este atleta ainda não tem acesso ao app do atleta.</div>'
+      : '<div class="eyebrow">Visão do atleta' + (r.acessoAtivo ? '' : ' · acesso bloqueado') + '</div><div class="small muted">' + (r.acessoAtivo ? 'Este feedback aparece sozinho para o atleta no app, sem precisar liberar.' : 'O atleta não vê nada enquanto o acesso estiver bloqueado.') + '</div>';
   }).catch(function () {});
-}
-function atlLiberar(retirar) {
-  var D = FB.det, f = D.r.feedbacks[D.i];
-  call('atlLiberar', { tp: D.a.tp, ini: f.ini, fim: f.fim, msg: $('fbz') ? $('fbz').value : '', detalhe: f.texto, retirar: !!retirar }).then(function () { aviso(retirar ? 'Retirado da visão do atleta.' : 'Liberado na visão do atleta.'); atlFbBox(); }).catch(function (e) { aviso(e.message); });
 }
 
 var ABRIU_T = 0;
