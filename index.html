@@ -472,7 +472,12 @@ function userBar() {
 }
 
 /* ---------- login ---------- */
+function telaEntrada() {
+  var m = ''; try { m = localStorage.getItem('blc_modo') || ''; } catch (e) {}
+  if (m === 'prof') telaLogin(); else telaLoginAtleta();
+}
 function telaLogin(msg) {
+  try { localStorage.setItem('blc_modo', 'prof'); } catch (e) {}
   app(head() +
     '<div><div class="eyebrow">Comunicação interna</div><h1>Professores <em style="font-style:normal;color:var(--green)">BLC</em></h1></div>' +
     '<form class="card" id="f" autocomplete="on">' +
@@ -480,7 +485,7 @@ function telaLogin(msg) {
     '<div><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" inputmode="email" required></div>' +
     '<div><label for="pw">Senha</label><input id="pw" type="password" autocomplete="current-password" required></div>' +
     '<button class="btn btn-green" id="bt" type="submit">Entrar</button>' +
-    '<button type="button" class="lnk" onclick="telaEsqueci()">Esqueci minha senha</button><button type="button" class="lnk" onclick="telaLoginAtleta()">Sou atleta</button></form>' +
+    '<button type="button" class="lnk" onclick="telaEsqueci()">Esqueci minha senha</button><button type="button" class="lnk" onclick="telaLoginAtleta()">← Voltar ao login do atleta</button></form>' +
     '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer>');
   $('f').onsubmit = function (e) {
     e.preventDefault();
@@ -524,12 +529,13 @@ function telaTroca(msg) {
 }
 
 function sair(silencioso) {
+  var eraAtl = S.perfil === 'Atleta';
   CC.m = {};
   if (S.token && !silencioso) { try { var pt = ''; try { pt = localStorage.getItem('blc_pt') || ''; localStorage.removeItem('blc_pt'); } catch (e) {} call('logout', { pt: pt }); } catch (e) {} }
   badgeIcone(0); S.pushTentou = false;
   S.token = null; S.nome = ''; S.perfil = ''; S.email = ''; S.troca = false; S.mural = null;
   try { ['blc_t', 'blc_n', 'blc_p', 'blc_e'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
-  telaLogin(silencioso ? 'Sessão expirada. Entre de novo.' : '');
+  (eraAtl ? telaLoginAtleta : telaLogin)(silencioso ? 'Sessão expirada. Entre de novo.' : '');
 }
 
 /* ---------- mural (tela inicial) ---------- */
@@ -4849,13 +4855,14 @@ function atlHead() {
 }
 function telaLoginAtleta(msg, etapa, email, ok) {
   etapa = etapa || 1; email = email || '';
+  try { localStorage.setItem('blc_modo', 'atl'); } catch (e) {}
   app(head() +
     '<div><div class="eyebrow">Área do atleta</div><h1>Atletas <em style="font-style:normal;color:var(--green)">BLC</em></h1></div>' +
     '<form class="card" id="f" autocomplete="on">' + (msg ? '<div class="' + (ok ? 'ok' : 'err') + '">' + esc(msg) + '</div>' : '') +
     (etapa === 1
       ? '<div><label for="em">Seu e-mail</label><input id="em" type="email" autocomplete="username" inputmode="email" required></div><p class="small muted">Enviamos um código de 6 dígitos para esse e-mail. Sem senha.</p><button class="btn btn-green" id="bt" type="submit">Enviar código</button>'
       : '<div class="small muted">Código enviado para ' + esc(email) + '.</div><div><label for="cd">Código de 6 dígitos</label><input id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div><button class="btn btn-green" id="bt" type="submit">Entrar</button><button type="button" class="lnk" onclick="telaLoginAtleta(\'\',1,\'' + esc(email) + '\')">Pedir outro código</button>') +
-    '<button type="button" class="lnk" onclick="telaLogin()">← Sou professor</button></form>' +
+    '<button type="button" class="lnk" onclick="telaLogin()">Sou professor</button></form>' +
     '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer>', true);
   if (etapa === 1 && email && $('em')) $('em').value = email;
   $('f').onsubmit = function (e) {
@@ -4963,7 +4970,7 @@ document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible' || !S.token) return;
   if (S.telaMural) carregaMural(false); abriuAviso();
 });
-if (S.token) inicio(); else telaLogin();
+if (S.token) inicio(); else telaEntrada();
 if ('serviceWorker' in navigator) {
   var teveSW = !!navigator.serviceWorker.controller, jaRecarregou = false;
   navigator.serviceWorker.addEventListener('controllerchange', function () { if (teveSW && !jaRecarregou) { jaRecarregou = true; location.reload(); } });
