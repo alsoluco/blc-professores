@@ -4206,7 +4206,7 @@ function cvEnvia2() {
 var FP = { filtro: 'todos' };
 function finSub(sec) {
   function b(k, t, f) { return '<button class="btn btn-sm' + (sec === k ? ' btn-green' : '') + '" onclick="' + f + '">' + t + '</button>'; }
-  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">' + b('asaas', 'Cobranças', 'painelAsaas()') + b('provas', 'Provas e eventos', 'finProvas()') + b('prod', 'Venda de produtos', 'finProdutos()') + '</div>';
+  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">' + b('asaas', 'Cobranças', 'painelAsaas()') + b('provas', 'Provas e eventos', 'finProvas()') + b('prod', 'Venda de produtos', 'finProdutos()') + b('sem', 'Sem cobrança', 'finSemCob()') + '</div>';
 }
 function finCab(sec, titulo) {
   return head(userBar()) + '<button class="back" onclick="inicio()">← Mensagens</button><div><div class="eyebrow">Head coach</div><h2>Financeiro <em>' + titulo + '</em></h2></div>' + painelTabs('fin') + finSub(sec);
@@ -4355,6 +4355,34 @@ function finDesfaz(lid) {
   });
 }
 
+/* v103: atletas do TrainingPeaks sem cobrança/pagamento no Asaas */
+function finSemCob() {
+  S.aba = 'fin'; S.aba2 = 'pnl';
+  app(finCab('sem', 'Sem cobrança') + '<div class="spin">Comparando TrainingPeaks com o Asaas…</div>');
+  call('finSemPagto', {}).then(function (r) {
+    S.fsem = r;
+    var lista = function (arr, off) {
+      return arr.length ? arr.map(function (x, i) {
+        return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><div><b>' + esc(x.nome) + '</b><div class="small muted">' + esc(x.grupo || 'Sem grupo') + (x.dica ? ' · nome parecido no Asaas: ' + esc(x.dica) : '') + '</div></div><button type="button" class="btn btn-sm" onclick="finIgnora(' + (off + i) + ')">Ignorar</button></div></div>';
+      }).join('') : '<div class="small muted">Ninguém.</div>';
+    };
+    app(finCab('sem', 'Sem cobrança') + '<div class="small muted">' + r.atletas + ' atletas no TrainingPeaks · ' + r.cobrancas + ' cobranças no Asaas com vencimento nos últimos ' + r.dias + ' dias · atualizado em ' + esc(r.atualizadoEm) + '. A conferência roda sozinha a cada 3 dias e você recebe um e-mail se houver alguém.</div>' +
+      '<div class="eyebrow" style="margin-top:8px">Sem nenhuma cobrança (' + r.sem.length + ')</div>' + lista(r.sem, 0) +
+      '<div class="eyebrow" style="margin-top:8px">Só com cobrança em aberto ou vencida (' + r.soAberto.length + ')</div>' + lista(r.soAberto, r.sem.length) +
+      '<div class="small muted">Bolsista, trancado ou quem paga por fora: toque em "Ignorar" para sair desta lista.</div>' +
+      '<div class="row" style="gap:8px"><button class="btn btn-sm" onclick="finSemCob()">Atualizar</button><button class="btn btn-sm" onclick="finSemEnvia()">Enviar e-mail agora</button></div>');
+  }).catch(function (e) { app(finCab('sem', 'Sem cobrança') + '<div class="err">' + esc(e.message) + '</div>'); });
+}
+function finIgnora(i) {
+  var x = S.fsem.sem.concat(S.fsem.soAberto)[i];
+  dlg('Ignorar ' + x.nome + ' nesta conferência? Ele não aparece mais aqui nem no e-mail.', { ok: 'Ignorar', input: 'Motivo (bolsista, trancado, paga por fora...)' }).then(function (v) {
+    if (v === false || v === null || v === undefined) return;
+    call('finIgnorar', { nome: x.nome, motivo: typeof v === 'string' ? v : '' }).then(function () { finSemCob(); }).catch(function (e) { aviso(e.message); });
+  });
+}
+function finSemEnvia() {
+  call('finSemPagtoEnviar', {}).then(function (r) { aviso(r.enviado ? 'E-mail enviado para beto@equipeblc.com.' : (r.msg || 'Nada para enviar.')); }).catch(function (e) { aviso(e.message); });
+}
 function finProdutos(atualizar) {
   S.aba = 'fin'; S.aba2 = 'pnl';
   app(finCab('prod', 'Venda de produtos') + '<div class="spin">Buscando no Asaas…</div>');
