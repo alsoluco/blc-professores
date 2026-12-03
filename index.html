@@ -2619,28 +2619,33 @@ function fbReord(t, perfil) {
   }
   var kRes = ord.filter(function (k) { return k.indexOf('RESUMO') === 0; })[0];
   var pega = function (pre) { var k = ord.filter(function (x) { return x.indexOf(pre) === 0; })[0]; return k ? sec[k].map(function (x) { return x.replace(/^[•\-+]\s*/, '').trim(); }).filter(Boolean) : []; };
-  var corta = function (x) { x = x.replace(/\s+/g, ' '); return x.length > 170 ? x.slice(0, 167).replace(/\s\S*$/, '') + '…' : x; };
+  var corta = function (x) { x = x.replace(/\s+/g, ' '); return x.length > 260 ? x.slice(0, 257).replace(/\s\S*$/, '') + '…' : x; };
   var feitoT = 0, prevT = 0, mods = [];
   if (kRes) sec[kRes].forEach(function (ln) { var re = /(corrida|bike|nata[cç][ãa]o)\s+(\d+h\d*|\d+min)\s+para\s+(\d+h\d*|\d+min)/gi, m; while ((m = re.exec(ln))) { var a = fbMin(m[2]), b = fbMin(m[3]); mods.push([m[1].toLowerCase(), a, b]); feitoT += a; prevT += b; } });
+  var nat = null;
+  if (kRes) sec[kRes].forEach(function (ln) { var m = /nata[cç][ãa]o\s+([\d,.]+)\s*(km|m)\s+para\s+([\d,.]+)\s*(km|m)/i.exec(ln); if (m && !nat) { var u = function (v, un) { return parseFloat(v.replace(',', '.')) * (un.toLowerCase() === 'km' ? 1000 : 1); }; nat = [u(m[1], m[2]), u(m[3], m[4])]; } });
   var agg = {}; mods.forEach(function (m) { var k = m[0]; (agg[k] = agg[k] || [0, 0]); agg[k][0] += m[1]; agg[k][1] += m[2]; });
   var pct = prevT ? Math.round(feitoT / prevT * 100) : null, res = ['RESUMO DA SEMANA'];
   if (pct !== null) {
     var av = pct >= 110 ? 'acima do previsto' : pct >= 95 ? 'muito boa, dentro do esperado' : pct >= 85 ? 'boa, perto do esperado' : pct >= 70 ? 'parcial, abaixo do esperado' : 'bem abaixo do esperado';
-    res.push('• Execução ' + av + ': ' + pct + '% do volume da planilha (' + fbHrs(feitoT) + ' feitas de ' + fbHrs(prevT) + ' previstas).');
+    if (nat && nat[1] > 0 && nat[0] / nat[1] < 0.8) av = (pct >= 85 ? 'boa em bike e corrida' : av) + ', mas com a natação abaixo da distância';
+    res.push('• Execução ' + av + ': ' + pct + '% do volume da planilha em tempo de bike e corrida (' + fbHrs(feitoT) + ' feitas de ' + fbHrs(prevT) + ' previstas).');
     var pm = Object.keys(agg).filter(function (k) { return agg[k][1] > 0; }).map(function (k) { return k + ' ' + Math.round(agg[k][0] / agg[k][1] * 100) + '%'; });
     if (pm.length > 1) res.push('• Por modalidade: ' + pm.join(', ') + '.');
+    if (nat && nat[1] > 0) res.push('• Natação (medida pela distância): ' + String(Math.round(nat[0] / 100) / 10).replace('.', ',') + ' km de ' + String(Math.round(nat[1] / 100) / 10).replace('.', ',') + ' km previstos (' + Math.round(nat[0] / nat[1] * 100) + '%).');
   } else res.push('• Não consegui calcular o percentual do volume da planilha nesta semana.');
-  var bom = pega('PONTOS POSITIVOS').slice(0, 2), mau = pega('PONTOS DE').slice(0, 2), aj = pega('SUGEST').slice(0, 2);
-  res.push('• O que foi bom: ' + (bom.length ? bom.map(corta).join(' ') : 'sem destaque especial nesta semana.'));
-  res.push('• O que ficou ruim: ' + (mau.length ? mau.map(corta).join(' ') : 'nada relevante.'));
-  if (aj.length) res.push('• O que ajustar: ' + aj.map(corta).join(' '));
+  var bom = pega('PONTOS POSITIVOS').slice(0, 4), mau = pega('PONTOS DE').slice(0, 4), aj = pega('SUGEST').slice(0, 4);
+  var lista = function (rot, l, sinal, vazio) { if (!l.length) { if (vazio) res.push('• ' + rot + ' ' + vazio); return; } res.push('• ' + rot); l.forEach(function (x) { res.push('  ' + sinal + ' ' + corta(x)); }); };
+  lista('O que foi bom:', bom, '+', 'sem destaque especial nesta semana.');
+  lista('O que ficou ruim:', mau, '-', 'nada relevante.');
+  lista('O que ajustar:', aj, '-', '');
   res.push('• Quanto mais você se comunica sobre o treino e conta como foi a sua percepção de esforço, melhor sai a leitura do treino.');
   var alto = pct === null || pct >= 85;
   if (perfil === 'Expert') res.push('• Recomendação: ' + (alto ? 'você está no caminho da performance. Mantenha a régua alta nos treinos-chave e cuide da recuperação para chegar forte nos próximos blocos.' : 'para quem busca performance, cada treino perdido pesa. Priorize os treinos-chave da semana e fale comigo cedo quando algo atrapalhar.'));
   else if (perfil === 'Fã') res.push('• Recomendação: ' + (alto ? 'que semana boa! Aproveite o embalo, curta o processo e siga com constância.' : 'sem pressão: o importante é manter o hábito. Cada treino feito conta, e juntos a gente ajusta o que ficou para trás.'));
   else if (perfil === 'Race') res.push('• Recomendação: ' + (alto ? 'boa semana. Mantenha a constância e capriche nos treinos-chave, sem perder o prazer de treinar.' : 'procure encaixar os treinos principais e, quando a rotina apertar, me avise para a gente adaptar a semana.'));
   var resto = rest.slice();
-  ord.forEach(function (k) { if (k !== kRes) { resto.push(k); sec[k].forEach(function (x) { resto.push(x); }); } });
+  ord.forEach(function (k) { if (k !== kRes && !/^(PONTOS POSITIVOS|PONTOS DE|SUGEST)/.test(k)) { resto.push(k); sec[k].forEach(function (x) { resto.push(x); }); } });
   cola.forEach(function (x) { resto.push(x); });
   return { head: head, res: res, rest: resto };
 }
@@ -5356,7 +5361,7 @@ function atlFbTela(d) {
   if (!d.feedbacks.length) return '<div class="card"><div class="muted small">Quando o seu professor liberar um feedback, ele aparece aqui.</div></div>';
   return '<div class="small muted">' + 'Dúvidas sobre algum treino ou sobre o feedback? Escreva no campo no fim de cada semana.' + atlQ('feedback') + '</div>' + d.feedbacks.map(function (f, i) {
     var th = (d.duvidas || []).filter(function (x) { return x.ini === f.ini && x.fim === f.fim; });
-    return '<div class="card"><div class="eyebrow">Semana ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + (f.detalhe ? '<div style="margin-bottom:10px">' + fbTexto(f.detalhe, d.perfil, 'topo') + '</div>' : '') + (f.msg ? '<div style="white-space:pre-wrap">' + esc(f.msg) + '</div>' : '') +
+    return '<div class="card"><div class="eyebrow">Semana ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + (f.detalhe ? '<div style="margin-bottom:10px">' + fbTexto(f.detalhe, d.perfil, 'topo') + '</div>' : '') + (f.msg ? (f.detalhe ? '<details style="margin-bottom:6px"><summary class="small" style="cursor:pointer;color:var(--cyan)">Mensagem do professor</summary><div style="white-space:pre-wrap;margin-top:6px">' + esc(f.msg) + '</div></details>' : '<div style="white-space:pre-wrap">' + esc(f.msg) + '</div>') : '') +
       (f.detalhe ? '<details' + (!f.msg || i === 0 ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:var(--cyan)">Ver o feedback completo</summary><div style="margin-top:8px">' + fbTexto(f.detalhe, d.perfil, 'resto') + '</div></details>' : '') +
       '<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><label for="atlDv' + i + '">Dúvidas e comentários' + atlQ('feedback') + '</label>' +
       th.map(function (x) { return '<div class="small" style="margin:6px 0;padding:6px 8px;border-left:3px solid var(--green);white-space:pre-wrap"><span class="muted">' + esc(x.quando) + '</span><br>' + esc(x.texto) + '</div>'; }).join('') +
