@@ -2538,12 +2538,12 @@ function fbCorpo(a) {
     else h += '<div class="muted">Nenhuma prova cadastrada no TrainingPeaks.</div>';
     h += fbTit('O que o atleta comentou', cv);
     if (a.sem && a.sem.length > 1) {
-      var comW = function (w) { return w.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:var(--text)">' + esc(x[3]) + '</div></div>'; }).join(''); };
+      var comW = function (w) { return w.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:' + FB_COM + ';border-left:3px solid ' + FB_COM + ';background:rgba(255,138,216,.10);padding:4px 10px;margin-top:3px">' + esc(x[3]) + '</div></div>'; }).join(''); };
       var ult = a.sem[a.sem.length - 1];
       h += ult.c.length ? comW(ult) : '<div class="muted">Sem comentários na semana atual.</div>';
       for (var wi = a.sem.length - 2; wi >= 0; wi--) { var w2 = a.sem[wi]; if (w2.c.length) h += '<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--cyan)">Semana de ' + fbDm(w2.ini).slice(0, 5) + ' · ' + w2.c.length + ' comentário(s)</summary>' + comW(w2) + '</details>'; }
     }
-    else if (a.c.length) h += a.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:var(--text)">' + esc(x[3]) + '</div></div>'; }).join('');
+    else if (a.c.length) h += a.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:' + FB_COM + ';border-left:3px solid ' + FB_COM + ';background:rgba(255,138,216,.10);padding:4px 10px;margin-top:3px">' + esc(x[3]) + '</div></div>'; }).join('');
     else h += '<div class="muted">Sem comentários nos treinos.</div>';
     var ins = fbInsight(a);
     if (ins.length) h += fbTit('Resumo e insight', cg) + ins.map(function (x) { return '<div style="padding:3px 0;color:var(--text)">• ' + esc(x) + '</div>'; }).join('');
@@ -2601,22 +2601,27 @@ function fbAtleta(gi, ai) {
   Promise.all([call('fbVer', { tp: a.tp }), pr]).then(function (v) { var r = v[0], rs = v[1], mine = null; if (rs && rs.atletas) rs.atletas.forEach(function (x) { if (x.tp === a.tp) mine = x; }); FB.det = { a: a, g: gn, r: r, i: 0, rs: mine, rsIni: rs && rs.ini, rsFim: rs && rs.fim }; fbDet(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
+var FB_COM = '#ff8ad8';
 function fbTexto(t) {
   var D = /^[•-]\s*((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2}),?\s*(.*?\((?:corrida|bike|natação)\))(.*)$/, dia = /^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})(,?\s)/;
   var cor = { 'O QUE': 'var(--cyan)', 'RESUMO': 'var(--green)', 'TREINO A': 'var(--cyan)', 'TREINOS QUE': '#ffb020', 'TREINOS FEITOS': 'var(--cyan)', 'PONTOS POSITIVOS': 'var(--green)', 'PONTOS DE': '#ffb020', 'SUGEST': 'var(--cyan)' };
-  var out = [];
+  var out = [], sec = '';
   String(t == null ? '' : t).split('\n').forEach(function (ln, i) {
     var e = esc(ln), m;
     if (i === 0 && /^SEMANA /.test(ln)) { out.push('<div style="font-weight:700;font-size:15px;color:var(--fg);margin-bottom:2px">' + e + '</div>'); return; }
     if (/^\(.*\)$/.test(ln) && i < 3) { out.push('<div class="small muted">' + e + '</div>'); return; }
     if (/^Obs\.:/.test(ln)) { out.push('<div class="small muted" style="margin-top:10px">' + e + '</div>'); return; }
     if (ln.length > 3 && ln === ln.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(ln) && !/^[•\s+\-]/.test(ln)) {
-      var c = 'var(--cyan)'; Object.keys(cor).forEach(function (k) { if (ln.indexOf(k) === 0) c = cor[k]; });
+      var c = 'var(--cyan)'; sec = ln; Object.keys(cor).forEach(function (k) { if (ln.indexOf(k) === 0) c = cor[k]; });
       out.push('<div style="margin:14px 0 6px;padding:3px 0 3px 8px;border-left:4px solid ' + c + ';color:' + c + ';font-weight:700;letter-spacing:.08em;font-size:12px">' + e + '</div>'); return;
     }
     if ((m = D.exec(ln))) { out.push('<div style="padding:5px 0 3px;color:rgba(255,255,255,.92)"><span style="display:inline-block;padding:1px 8px;margin-right:6px;border-radius:5px;background:rgba(0,255,255,.16);border:1px solid rgba(0,255,255,.45);color:#2de6e6;font-weight:800">' + esc(m[1]) + '</span><b style="color:#5dff5d">' + esc(m[2]) + '</b>' + esc(m[3]) + '</div>'); return; }
     if (/^\s+\+\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:var(--green)">✓ ' + esc(ln.replace(/^\s+\+\s/, '')) + '</div>'); return; }
     if (/^\s+-\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:#ffb020">→ ' + esc(ln.replace(/^\s+-\s/, '')) + '</div>'); return; }
+    if (/^O QUE /.test(sec) && /^[•-]\s/.test(ln)) {
+      var q = esc(ln.slice(1).trim()).replace(/^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})/, '<b style="color:var(--cyan)">$1</b>');
+      out.push('<div style="margin:6px 0;padding:6px 10px;border-left:3px solid ' + FB_COM + ';background:rgba(255,138,216,.10);color:' + FB_COM + '">• ' + q + '</div>'); return;
+    }
     if (/^[•-]\s/.test(ln)) {
       var b = esc(ln.slice(1).trim()).replace(/^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})/, '<b style="color:var(--cyan)">$1</b>');
       out.push('<div style="padding:3px 0;color:rgba(255,255,255,.92)">• ' + b + '</div>'); return;
@@ -3322,12 +3327,19 @@ function grDesenha() {
     '<div class="pa-hint">Atletas que treinam na Lagoa e têm o mesmo treino marcado para o dia. O ritmo é a média dos treinos leves dos últimos 21 dias (TrainingPeaks). Cada grupo tem no máximo 30 s/km de diferença. Quem destoa aparece à parte.</div>' +
     '<div class="pa-mode" id="grTabs"></div><div id="grBox" style="display:flex;flex-direction:column;gap:14px"></div></div>');
   var tb = $('grTabs');
-  [['trn', 'Por treino do dia'], ['lim', 'Por limiar (Lagoa)']].forEach(function (x) { var b = paEl('button', (GR.tab || 'trn') === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.onclick = function () { GR.tab = x[0]; grDesenha(); }; tb.appendChild(b); });
+  [['trn', 'Por treino do dia'], ['rit', 'Por ritmo do bloco'], ['lim', 'Por limiar (Lagoa)']].forEach(function (x) { var b = paEl('button', (GR.tab || 'trn') === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.onclick = function () { GR.tab = x[0]; grDesenha(); }; tb.appendChild(b); });
   var box = $('grBox');
   if (GR.tab === 'lim') { grLimiar(box); return; }
   if (!GR.dias.length) { box.appendChild(paEl('div', 'pa-panel pa-hint', 'Ainda não há grupos montados para os próximos dias.')); return; }
-  GR.dias.forEach(function (d) {
-    var sec = paEl('div'); sec.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+  var com = {}; GR.dias.forEach(function (d) { com[d.dia] = d; });
+  if (!GR.sel || !com[GR.sel]) GR.sel = GR.dias[0].dia;
+  if (!GR.mes || GR.mes.length !== 7) GR.mes = GR.sel.slice(0, 7);
+  grCal(box, com);
+  var dsel = com[GR.sel];
+  if (GR.tab === 'rit') grRitmoBloco(box, dsel); else box.appendChild(grDiaSec(dsel));
+}
+function grDiaSec(d) {
+  var sec = paEl('div'); sec.style.cssText = 'display:flex;flex-direction:column;gap:10px';
     var h = paEl('h3', '', grDiaNome(d.dia)); sec.appendChild(h);
     sec.appendChild(paEl('div', 'pa-hint', 'Montado em ' + d.gerado + '.'));
     var por = {}, ordem = [];
@@ -3357,8 +3369,60 @@ function grDesenha() {
       });
       sec.appendChild(c);
     });
-    box.appendChild(sec);
-  });
+  return sec;
+}
+var GR_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function grCal(box, com) {
+  var ano = +GR.mes.slice(0, 4), mes = +GR.mes.slice(5) - 1, wrap = paEl('div', 'pa-panel'); wrap.style.cssText = 'max-width:420px';
+  var top = paEl('div'); top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px';
+  var mv = function (n, t) { var b = paEl('button', 'btn', t); b.type = 'button'; b.style.cssText = 'padding:4px 12px'; b.onclick = function () { var x = new Date(Date.UTC(ano, mes + n, 1)); GR.mes = x.toISOString().slice(0, 7); grDesenha(); }; return b; };
+  top.appendChild(mv(-1, '‹')); var tt = paEl('b', '', GR_MES[mes].charAt(0).toUpperCase() + GR_MES[mes].slice(1) + ' de ' + ano); top.appendChild(tt); top.appendChild(mv(1, '›')); wrap.appendChild(top);
+  var g = paEl('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center';
+  ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].forEach(function (n) { var e = paEl('div', 'pa-hint', n); e.style.fontSize = '.75rem'; g.appendChild(e); });
+  var pri = new Date(Date.UTC(ano, mes, 1)), off = (pri.getUTCDay() + 6) % 7, dm = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate(), hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+  for (var i = 0; i < off; i++) g.appendChild(paEl('div'));
+  for (var d = 1; d <= dm; d++) {
+    var iso = GR.mes + '-' + ('0' + d).slice(-2), tem = !!com[iso], sel = iso === GR.sel;
+    var c = paEl('button', '', String(d)); c.type = 'button'; c.disabled = !tem;
+    c.style.cssText = 'padding:8px 0;border-radius:6px;border:1px solid ' + (sel ? 'var(--green,#0f0)' : (iso === hoje ? 'var(--cyan,#0ff)' : 'rgba(255,255,255,.14)')) + ';background:' + (sel ? 'var(--green,#0f0)' : (tem ? 'rgba(0,255,0,.12)' : 'transparent')) + ';color:' + (sel ? '#000' : (tem ? 'inherit' : 'rgba(255,255,255,.3)')) + ';font-weight:' + (tem ? 700 : 400) + ';cursor:' + (tem ? 'pointer' : 'default');
+    if (tem) { var nt = {}; com[iso].linhas.forEach(function (l) { nt[l.treino] = 1; }); c.title = Object.keys(nt).length + ' treino(s)'; c.onclick = (function (x) { return function () { GR.sel = x; grDesenha(); }; })(iso); }
+    g.appendChild(c);
+  }
+  wrap.appendChild(g); wrap.appendChild(paEl('div', 'pa-hint', 'Os dias em verde têm treino montado. Toque em um dia para ver.')); box.appendChild(wrap);
+}
+var GR_RAZ = { 5: 0.95, 10: 0.98, 15: 1, 21: 1.05, 42: 1.12 };
+function grRitmoBloco(box, d) {
+  var cx = paEl('div'); cx.style.cssText = 'display:flex;flex-direction:column;gap:12px'; box.appendChild(cx);
+  function desenha() {
+    cx.innerHTML = '';
+    var lim = {}; (GR.lagoa || []).forEach(function (a) { if (a.lim >= 150 && a.lim <= 600) lim[a.tp] = a.lim; });
+    cx.appendChild(paEl('h3', '', grDiaNome(d.dia)));
+    cx.appendChild(paEl('div', 'pa-hint', 'Ritmo estimado de cada atleta no bloco do treino, a partir do limiar de ritmo do TrainingPeaks (R15 ≈ limiar, R21 cerca de 5% mais lento, R10 cerca de 2% mais rápido, R5 cerca de 5% mais rápido, R42 cerca de 12% mais lento). É uma estimativa para juntar quem corre parecido, com no máximo 30 s/km de diferença em cada grupo.'));
+    var por = {}, ordem = [];
+    d.linhas.forEach(function (l) { if (!por[l.treino]) { por[l.treino] = []; ordem.push(l.treino); } por[l.treino].push(l); });
+    ordem.forEach(function (t) {
+      var ls = por[t], rs = [], m, re = /\bR\s*(\d{1,2})\s*(?:k|km)?\b/gi;
+      while ((m = re.exec(t)) !== null) { var n = +m[1]; if (GR_RAZ[n] && rs.indexOf(n) < 0) rs.push(n); }
+      var c = paEl('div', 'pa-al'), tt = paEl('div', 'ttl'); tt.appendChild(paEl('b', '', t.replace(/^#BLC\s*-?\s*/, ''))); tt.appendChild(paEl('span', 'tag w', ls.length + (ls.length === 1 ? ' atleta' : ' atletas'))); c.appendChild(tt);
+      if (!rs.length) { c.appendChild(paEl('div', 'pa-hint', 'Este treino não tem bloco de ritmo de prova (R21, R15…). Veja a divisão em "Por treino do dia".')); cx.appendChild(c); return; }
+      rs.forEach(function (n) {
+        var L = [], S = [];
+        ls.forEach(function (l) { if (lim[l.tp]) L.push({ nome: l.nome, p: Math.round(lim[l.tp] * GR_RAZ[n]) }); else S.push(l.nome); });
+        L.sort(function (a, b) { return a.p - b.p; });
+        var G = []; L.forEach(function (a) { if (G.length && a.p - G[G.length - 1][0].p <= 30) G[G.length - 1].push(a); else G.push([a]); });
+        var hb = paEl('div', 'pa-hint', 'Bloco R' + n); hb.style.cssText = 'margin-top:8px;font-weight:700;color:var(--green,#0f0)'; c.appendChild(hb);
+        G.forEach(function (g, i) {
+          var b = paEl('div', 'pa-hint'); b.style.cssText = 'margin-top:6px;font-weight:700'; b.textContent = 'Grupo ' + (i + 1) + ' · ' + (g.length > 1 ? grPf(g[0].p) + ' a ' + grPf(g[g.length - 1].p) : grPf(g[0].p)) + ' /km'; c.appendChild(b);
+          g.forEach(function (a) { var r = paEl('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:.92rem'; r.appendChild(paEl('span', '', a.nome)); r.appendChild(paEl('b', '', grPf(a.p) + ' /km')); c.appendChild(r); });
+        });
+        if (S.length) { var b2 = paEl('div', 'pa-hint', 'Sem limiar de ritmo: ' + S.join(', ')); b2.style.marginTop = '8px'; c.appendChild(b2); }
+      });
+      cx.appendChild(c);
+    });
+  }
+  if (GR.lagoa) { desenha(); return; }
+  cx.appendChild(paEl('div', 'pa-hint', 'Carregando limiares…'));
+  call('limLagoa', {}).then(function (r) { GR.lagoa = r.atletas || []; desenha(); }).catch(function (e) { cx.innerHTML = ''; cx.appendChild(paEl('div', 'err', e.message)); });
 }
 function grLimiar(box) {
   box.appendChild(paEl('div', 'pa-hint', 'Quem treina na Lagoa (pelo menos 2 corridas lá nas últimas 4 semanas), agrupado só pelo limiar de ritmo salvo no TrainingPeaks, sem olhar os treinos anteriores. Cada bloco tem no máximo 30 s/km de diferença.'));
