@@ -3317,48 +3317,95 @@ function grTela() {
   call('ritmoGrupos', {}).then(function (r) { GR.dias = r.dias || []; grDesenha(); })
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="grTela()">Tentar de novo</button>'); });
 }
+function grHoje() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
+function grMais(d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+function grSemAtletas(ls) { return ls.every(function (l) { return !l.tp && !l.nome; }); }
+/* dias do seletor: hoje + 7 dias à frente (e o que mais já estiver montado) */
+function grListaDias() {
+  var h = grHoje(), l = [], i;
+  for (i = 0; i <= 7; i++) l.push(grMais(h, i));
+  GR.dias.forEach(function (d) { if (d.dia >= h && l.indexOf(d.dia) < 0) l.push(d.dia); });
+  return l.sort();
+}
+function grDados(dia) { return GR.dias.filter(function (d) { return d.dia === dia; })[0]; }
+/* abre no dia de hoje até as 10h; depois, no próximo dia com treino montado */
+function grPadrao(lista) {
+  var h = grHoje(), hora = Number(new Date().toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }));
+  var com = lista.filter(function (d) { return grDados(d); });
+  return com.filter(function (d) { return d > h || (d === h && hora < 10); })[0] || com[0] || h;
+}
 function grDesenha() {
   app(head(userBar()) + '<div class="pa"><div><div class="eyebrow">Treino presencial</div><h2>Grupos de <em>ritmo</em></h2></div>' +
-    '<div class="pa-hint">Atletas que treinam na Lagoa e têm o mesmo treino marcado para o dia. O ritmo é a média dos treinos leves dos últimos 21 dias (TrainingPeaks). Cada grupo tem no máximo 30 s/km de diferença. Quem destoa aparece à parte.</div>' +
-    '<div class="pa-mode" id="grTabs"></div><div id="grBox" style="display:flex;flex-direction:column;gap:14px"></div></div>');
+    '<div class="pa-hint">Escolha o dia para ver os treinos e as recomendações. Os grupos são só da corrida: o ritmo é a média dos treinos leves dos últimos 21 dias (TrainingPeaks), com no máximo 30 s/km de diferença em cada grupo. Quem destoa aparece à parte.</div>' +
+    '<div class="pa-mode" id="grTabs"></div><div class="pa-tabs" id="grDias"></div><div id="grBox" style="display:flex;flex-direction:column;gap:14px"></div></div>');
   var tb = $('grTabs');
   [['trn', 'Por treino do dia'], ['lim', 'Por limiar (Lagoa)']].forEach(function (x) { var b = paEl('button', (GR.tab || 'trn') === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.onclick = function () { GR.tab = x[0]; grDesenha(); }; tb.appendChild(b); });
-  var box = $('grBox');
-  if (GR.tab === 'lim') { grLimiar(box); return; }
-  if (!GR.dias.length) { box.appendChild(paEl('div', 'pa-panel pa-hint', 'Ainda não há grupos montados para os próximos dias.')); return; }
-  GR.dias.forEach(function (d) {
-    var sec = paEl('div'); sec.style.cssText = 'display:flex;flex-direction:column;gap:10px';
-    var h = paEl('h3', '', grDiaNome(d.dia)); sec.appendChild(h);
-    sec.appendChild(paEl('div', 'pa-hint', 'Montado em ' + d.gerado + '.'));
-    var por = {}, ordem = [];
-    d.linhas.forEach(function (l) { if (!por[l.treino]) { por[l.treino] = []; ordem.push(l.treino); } por[l.treino].push(l); });
-    ordem.forEach(function (t) {
-      var ls = por[t], c = paEl('div', 'pa-al'), tt = paEl('div', 'ttl'); tt.appendChild(paEl('b', '', t.replace(/^#BLC\s*-?\s*/, '')));
-      tt.appendChild(paEl('span', 'tag w', ls.length + (ls.length === 1 ? ' atleta' : ' atletas'))); c.appendChild(tt);
-      var ob = '', rc = ''; ls.forEach(function (l) { if (l.obj && !ob) ob = l.obj; if (l.rec && !rc) rc = l.rec; });
-      if (ob) {
-        var bo = paEl('div', rc ? 'pa-panel' : 'pa-hint'); bo.style.cssText = rc ? 'margin:8px 0;border-left:4px solid var(--cyan,#00b3b3)' : 'margin:6px 0';
-        if (rc) { bo.appendChild(paEl('div', 'eyebrow', 'Objetivo do treino')); }
-        bo.appendChild(paEl('div', rc ? '' : 'pa-hint', ob));
-        if (rc) { var h2 = paEl('div', 'eyebrow', 'Recomendações para os atletas'); h2.style.marginTop = '8px'; bo.appendChild(h2); var ul = document.createElement('ul'); ul.style.cssText = 'margin:4px 0 0;padding-left:18px'; rc.split('|').forEach(function (x) { if (x.trim()) ul.appendChild(paEl('li', '', x.trim())); }); bo.appendChild(ul); }
-        c.appendChild(bo);
-      }
-      var gs = {}, go = [];
-      ls.forEach(function (l) { if (!gs[l.grupo]) { gs[l.grupo] = []; go.push(l.grupo); } gs[l.grupo].push(l); });
-      go.sort(function (a, b) { var w = { 'Destaque': 8, 'Sem par': 9, 'Sem dados': 10 }; return (w[a] || 0) - (w[b] || 0) || (a < b ? -1 : 1); });
-      go.forEach(function (g) {
-        var l0 = gs[g][0], tit = g === 'Sem par' ? 'Treino diferente dos demais' : g === 'Sem dados' ? 'Sem treinos leves nos últimos 21 dias' : g === 'Destaque' ? 'Ritmo fora dos grupos' : g + (l0.faixa ? ' · ' + l0.faixa : '');
-        var b = paEl('div', 'pa-hint'); b.style.cssText = 'margin-top:8px;font-weight:700'; b.textContent = tit; c.appendChild(b);
-        gs[g].forEach(function (l) {
-          var r = paEl('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:.92rem';
-          r.appendChild(paEl('span', '', l.nome)); r.appendChild(paEl('b', '', l.pace ? grPf(l.pace) + ' /km' : '–'));
-          c.appendChild(r);
-        });
-      });
-      sec.appendChild(c);
-    });
-    box.appendChild(sec);
+  var box = $('grBox'), nav = $('grDias');
+  if (GR.tab === 'lim') { nav.style.display = 'none'; grLimiar(box); return; }
+  var lista = grListaDias();
+  if (lista.indexOf(GR.sel) < 0) GR.sel = grPadrao(lista);
+  lista.forEach(function (dia) {
+    var nome = grDiaNome(dia).split(',')[0].slice(0, 3);
+    var b = paEl('button', GR.sel === dia ? 'on' : '', dia === grHoje() ? 'Hoje' : nome.charAt(0).toUpperCase() + nome.slice(1));
+    b.type = 'button'; b.style.cssText = 'min-width:68px;text-align:center' + (grDados(dia) ? '' : ';opacity:.45');
+    b.appendChild(paEl('small', '', dia.slice(8) + '/' + dia.slice(5, 7)));
+    b.setAttribute('aria-pressed', GR.sel === dia ? 'true' : 'false');
+    b.onclick = function () { var x = nav.scrollLeft; GR.sel = dia; grDesenha(); $('grDias').scrollLeft = x; };
+    nav.appendChild(b);
   });
+  var on = nav.querySelector('.on'); if (on) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - 80);
+  grDia(box, GR.sel);
+}
+function grDia(box, dia) {
+  box.appendChild(paEl('h3', '', grDiaNome(dia)));
+  var d = grDados(dia);
+  if (!d) { box.appendChild(paEl('div', 'pa-panel pa-hint', 'Não há treino presencial montado para este dia.')); return; }
+  box.appendChild(paEl('div', 'pa-hint', 'Montado em ' + d.gerado + '.'));
+  var por = {}, ordem = [];
+  d.linhas.forEach(function (l) { if (!por[l.treino]) { por[l.treino] = []; ordem.push(l.treino); } por[l.treino].push(l); });
+  var indiv = function (t) { return grSemAtletas(por[t]) && /individual/i.test(por[t][0].obs); };
+  var corrida = ordem.filter(function (t) { return !grSemAtletas(por[t]); }).sort(function (a, b) { return por[b].length - por[a].length; });
+  var varios = corrida.filter(function (t) { return por[t].length > 1; }), um = corrida.filter(function (t) { return por[t].length === 1; });
+  function secao(titulo, ts, recolhida) {
+    if (!ts.length) return;
+    var alvo;
+    if (recolhida) {
+      var dt = document.createElement('details'), sm = paEl('summary', 'eyebrow', titulo + ' (' + ts.length + ')');
+      sm.style.cssText = 'cursor:pointer;padding:10px 0'; dt.appendChild(sm);
+      alvo = paEl('div'); alvo.style.cssText = 'display:flex;flex-direction:column;gap:10px'; dt.appendChild(alvo); box.appendChild(dt);
+    } else { box.appendChild(paEl('div', 'eyebrow', titulo)); alvo = box; }
+    ts.forEach(function (t) { alvo.appendChild(grCartao(t, por)); });
+  }
+  secao('Corrida', varios.length ? varios : um, false);
+  if (varios.length) secao('Corrida · treinos de um atleta só', um, true);
+  secao('Pedal e natação', ordem.filter(function (t) { return grSemAtletas(por[t]) && !indiv(t); }), false);
+  secao('Treinos individuais', ordem.filter(indiv), true);
+}
+function grCartao(t, por) {
+  var ls = por[t], solto = grSemAtletas(ls), c = paEl('div', 'pa-al'), tt = paEl('div', 'ttl'); tt.appendChild(paEl('b', '', t.replace(/^#BLC\s*-?\s*/, '')));
+  if (!solto) tt.appendChild(paEl('span', 'tag w', ls.length + (ls.length === 1 ? ' atleta' : ' atletas'))); c.appendChild(tt);
+  if (solto && ls[0].obs) c.appendChild(paEl('div', 'pa-hint', ls[0].obs));
+  var ob = '', rc = ''; ls.forEach(function (l) { if (l.obj && !ob) ob = l.obj; if (l.rec && !rc) rc = l.rec; });
+  if (ob) {
+    var bo = paEl('div', rc ? 'pa-panel' : 'pa-hint'); bo.style.cssText = rc ? 'margin:8px 0;border-left:4px solid var(--cyan,#00b3b3)' : 'margin:6px 0';
+    if (rc) { bo.appendChild(paEl('div', 'eyebrow', 'Objetivo do treino')); }
+    bo.appendChild(paEl('div', rc ? '' : 'pa-hint', ob));
+    if (rc) { var h2 = paEl('div', 'eyebrow', 'Recomendações para os atletas'); h2.style.marginTop = '8px'; bo.appendChild(h2); var ul = document.createElement('ul'); ul.style.cssText = 'margin:4px 0 0;padding-left:18px'; rc.split('|').forEach(function (x) { if (x.trim()) ul.appendChild(paEl('li', '', x.trim())); }); bo.appendChild(ul); }
+    c.appendChild(bo);
+  }
+  var gs = {}, go = [];
+  ls.forEach(function (l) { if (!gs[l.grupo]) { gs[l.grupo] = []; go.push(l.grupo); } gs[l.grupo].push(l); });
+  go.sort(function (a, b) { var w = { 'Destaque': 8, 'Sem par': 9, 'Sem dados': 10 }; return (w[a] || 0) - (w[b] || 0) || (a < b ? -1 : 1); });
+  if (!solto) go.forEach(function (g) {
+    var l0 = gs[g][0], tit = g === 'Sem par' ? 'Treino diferente dos demais' : g === 'Sem dados' ? 'Sem treinos leves nos últimos 21 dias' : g === 'Destaque' ? 'Ritmo fora dos grupos' : g + (l0.faixa ? ' · ' + l0.faixa : '');
+    var b = paEl('div', 'pa-hint'); b.style.cssText = 'margin-top:8px;font-weight:700'; b.textContent = tit; c.appendChild(b);
+    gs[g].forEach(function (l) {
+      var r = paEl('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:.92rem';
+      r.appendChild(paEl('span', '', l.nome)); r.appendChild(paEl('b', '', l.pace ? grPf(l.pace) + ' /km' : '–'));
+      c.appendChild(r);
+    });
+  });
+  return c;
 }
 function grLimiar(box) {
   box.appendChild(paEl('div', 'pa-hint', 'Quem treina na Lagoa (pelo menos 2 corridas lá nas últimas 4 semanas), agrupado só pelo limiar de ritmo salvo no TrainingPeaks, sem olhar os treinos anteriores. Cada bloco tem no máximo 30 s/km de diferença.'));
