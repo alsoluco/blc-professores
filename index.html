@@ -5128,9 +5128,23 @@ function atlLeit(chave, t) {
 function atlGrafBox(tit, ajuda, t, graf, leit) {
   return '<div class="card"><div style="font-size:.9rem;font-weight:700">' + esc(tit) + atlQ(ajuda) + '</div><div style="font-size:.8rem;color:' + t.cor + ';font-weight:600">' + esc(t.txt) + '</div>' + graf + (leit ? '<div class="small" style="margin-top:6px;padding:6px 8px;border-left:3px solid ' + (t.cor === '#ff5a5a' ? '#ff5a5a' : 'var(--cyan)') + '"><b>Leitura:</b> ' + esc(leit) + '</div>' : '') + '</div>';
 }
+function atlSaudeSemanal(d) {
+  var l = (d.saudeSem || []).filter(function (x) { return x.hrv != null || x.fcr != null || x.bb != null || x.sono != null; });
+  if (!l.length) return '<div class="card"><div class="muted small">Os gráficos de recuperação aparecem depois da leitura do seu relógio (todo dia de manhã). Ainda não há dados de saúde seus no TrainingPeaks.</div></div>';
+  var sr = { d: l.map(function (x) { return fbDm(x.ini).slice(0, 5); }) }, h = '<div class="small muted">Médias por semana (cada ponto é a média da semana que começa na data indicada). A linha tracejada amarela é a média das semanas anteriores.</div>';
+  [['hrv', 'hrv'], ['rhr', 'fcr'], ['bb', 'bb'], ['sono', 'sono']].forEach(function (k) { sr[k[0]] = l.map(function (x) { return x[k[1]]; }); });
+  var base = function (v) { var a = v.slice(0, -1).filter(function (z) { return z != null; }); return a.length ? a.reduce(function (t, z) { return t + z; }, 0) / a.length : null; };
+  [['HRV (ms): média da semana', 'hrv', 'hrv', 'var(--cyan)', true], ['Frequência cardíaca de repouso (bpm): média da semana', 'rhr', 'fcr', '#ff8a3d', false], ['Energia: Body Battery máximo, média da semana', 'bb', 'bb', '#3ddc84', true], ['Sono (horas por noite): média da semana', 'sono', 'sono', '#6ea8ff', true]].forEach(function (c) {
+    if (!sr[c[1]].some(function (v) { return v != null; })) return;
+    var t = saTend(sr[c[1]], c[4]); t.txt = t.txt.replace(' em 7 dias', ' desde a primeira semana');
+    var lt = atlLeit(c[1], t).replace(/nos últimos 7 dias/g, 'nas últimas semanas');
+    h += atlGrafBox(c[0], c[2], t, saGraf(c[0], sr, c[1], base(sr[c[1]]), c[3]), lt);
+  });
+  return h;
+}
 function atlSaudeGraficos(d) {
   var S2 = d.serie && d.serie.tem ? d.serie : null, sr = S2 ? S2.serie : null;
-  if (!sr || !sr.d) return '<div class="card"><div class="muted small">Os gráficos de recuperação aparecem depois da próxima leitura do seu relógio (todo dia de manhã).</div></div>';
+  if (!sr || !sr.d) return atlSaudeSemanal(d);
   var b = sr.base || {}, h = '';
   [['HRV (ms)', 'hrv', 'hrv', b.hrv, 'var(--cyan)', true], ['Frequência cardíaca de repouso (bpm)', 'rhr', 'fcr', b.rhr, '#ff8a3d', false], ['Energia: Body Battery máximo', 'bb', 'bb', b.bb, '#3ddc84', true]].concat(sr.sono ? [['Sono (horas por noite)', 'sono', 'sono', b.sono, '#6ea8ff', true]] : []).forEach(function (c) {
     var t = saTend(sr[c[1]], c[5]);
@@ -5283,7 +5297,7 @@ function atlFaixasLeg(r) {
   });
   return h;
 }
-var ATL_PH = { t: 'todas', o: 'd', asc: false, ab: {} };
+var ATL_PH = { t: 'todas', o: 'd', asc: false, ab: {}, sel: {}, cmp: false };
 var ATL_PH_TIPOS = [['todas', 'Todas'], ['Corrida', 'Corrida'], ['Triatlo', 'Triatlo'], ['Ciclismo', 'Ciclismo'], ['Natação', 'Natação']];
 var ATL_PH_ORD = [['d', 'Data'], ['dist', 'Distância'], ['tempo', 'Tempo'], ['ritmo', 'Ritmo'], ['if', 'IF'], ['ef', 'EF']];
 /* tipo da prova: mais de uma modalidade no mesmo evento = Triatlo (inclui duatlo e aquathlon) */
@@ -5306,6 +5320,64 @@ function atlPhSet(k, v) {
   else if (k === 'asc') ATL_PH.asc = !ATL_PH.asc;
   else ATL_PH[k] = v;
   var b = $('atlPhBox'); if (b) b.innerHTML = atlPhCorpo(AT.d);
+}
+function atlPhSel(i) {
+  if (ATL_PH.sel[i]) delete ATL_PH.sel[i];
+  else { if (Object.keys(ATL_PH.sel).length >= 4) { aviso('Escolha no máximo 4 provas.'); var b0 = $('atlPhBox'); if (b0) b0.innerHTML = atlPhCorpo(AT.d); return; } ATL_PH.sel[i] = true; }
+  var b = $('atlPhBox'); if (b) b.innerHTML = atlPhCorpo(AT.d);
+}
+function atlPhCmp(on) { ATL_PH.cmp = !!on; if (!on) ATL_PH.cmp = false; var b = $('atlPhBox'); if (b) b.innerHTML = atlPhCorpo(AT.d); }
+function atlPhLimpa() { ATL_PH.sel = {}; ATL_PH.cmp = false; var b = $('atlPhBox'); if (b) b.innerHTML = atlPhCorpo(AT.d); }
+function atlPhTop(r, k) {
+  var b = r.b && r.b[k]; if (!b || !b.f || !b.f.length || !b.t) return null;
+  var t = b.f.slice().sort(function (x, y) { return y[1] - x[1]; })[0];
+  return { v: t[0], txt: atlFaixaRot(k, t[0], r.m) + ' (' + Math.round(t[1] / b.t * 100) + '%)' };
+}
+function atlPhComparar(d) {
+  var l = d.provasHist || [], ids = Object.keys(ATL_PH.sel).map(Number).sort(function (a, b) { return l[b].d < l[a].d ? -1 : 1; }), R = ids.map(function (i) { return l[i]; });
+  var igual = R.every(function (r) { return r.m === R[0].m; });
+  var km = function (r) { return r.m === 'Natação' ? Math.round(r.dist) + ' m' : atlN1(r.dist / 1000, 2) + ' km'; };
+  var nv = function (v) { return v === null || v === undefined || v === '' || isNaN(v) ? null : +v; };
+  var pw = function (r) { return r.m === 'Bike' ? 'pot' : 'pace'; };
+  var L = [
+    ['Data', function (r) { return atlDtBr(r.d); }, null, 0],
+    ['Modalidade', function (r) { return esc(r.m); }, null, 0],
+    ['Distância', km, function (r) { return nv(r.dist); }, 0],
+    ['Tempo', function (r) { return atlHms(r.tempo); }, function (r) { return nv(r.tempo); }, 0],
+    ['Ritmo', atlRitmoLeg, function (r) { return nv(r.vAvg); }, 1],
+    ['Potência média (W)', function (r) { return r.pwAvg || '–'; }, function (r) { return nv(r.pwAvg); }, 1],
+    ['Potência normalizada (W)', function (r) { return r.np || '–'; }, function (r) { return nv(r.np); }, 1],
+    ['IF', function (r) { return atlN1(r.if, 2); }, function (r) { return nv(r.if); }, 0],
+    ['EF (eficiência)', function (r) { return r.ef ? atlN1(r.ef, 2) : '–'; }, function (r) { return nv(r.ef); }, 1],
+    ['FC média (bpm)', function (r) { return r.hrAvg || '–'; }, function (r) { return nv(r.hrAvg); }, -1],
+    ['FC máxima (bpm)', function (r) { return r.hrMax || '–'; }, function (r) { return nv(r.hrMax); }, 0],
+    ['Cadência média', function (r) { return r.cadAvg || '–'; }, function (r) { return nv(r.cadAvg); }, 0],
+    ['Cadência máxima', function (r) { return r.cadMax || '–'; }, function (r) { return nv(r.cadMax); }, 0],
+    ['Desacoplamento (drift)', function (r) { return r.desac === null || r.desac === undefined ? '–' : atlN1(r.desac, 1) + '%'; }, function (r) { return r.desac === null || r.desac === undefined ? null : Math.abs(r.desac); }, -1],
+    ['Índice de variabilidade', function (r) { return atlN1(r.vi, 2); }, function (r) { return nv(r.vi); }, -1],
+    ['Ganho de elevação', function (r) { return r.gan !== null && r.gan !== undefined ? r.gan + ' m' : '–'; }, function (r) { return nv(r.gan); }, 0],
+    ['Perda de elevação', function (r) { return r.perd !== null && r.perd !== undefined ? r.perd + ' m' : '–'; }, function (r) { return nv(r.perd); }, 0],
+    ['Temperatura', function (r) { return r.temp !== null && r.temp !== undefined ? r.temp + '°' : '–'; }, function (r) { return nv(r.temp); }, 0],
+    ['Faixa de FC mais frequente', function (r) { var t = atlPhTop(r, 'fc'); return t ? t.txt : '–'; }, null, 0],
+    ['Faixa de ritmo mais frequente', function (r) { var t = atlPhTop(r, 'pace'); return t ? t.txt : '–'; }, null, 0],
+    ['Faixa de potência mais frequente', function (r) { var t = atlPhTop(r, 'pot'); return t ? t.txt : '–'; }, null, 0],
+    ['Faixa de cadência mais frequente', function (r) { var t = atlPhTop(r, 'cad'); return t ? t.txt : '–'; }, null, 0]
+  ];
+  var th = 'padding:6px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:top';
+  var h = '<div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn btn-sm" onclick="atlPhCmp(false)">← Voltar à lista</button><button type="button" class="btn btn-sm" onclick="atlPhLimpa()">Limpar seleção</button></div>';
+  h += '<div class="card"><div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:' + (150 + R.length * 170) + 'px;width:100%"><tr><td style="' + th + '"></td>' + R.map(function (r) { return '<td style="' + th + ';min-width:150px"><b>' + esc(r.ev) + '</b>' + (r.title && r.title !== r.ev ? '<div class="small muted">' + esc(r.title) + '</div>' : '') + '</td>'; }).join('') + '</tr>';
+  L.forEach(function (ln) {
+    var vals = R.map(function (r) { return ln[2] ? ln[2](r) : null; }), best = null;
+    if (ln[3] && igual && vals.filter(function (v) { return v !== null; }).length > 1) {
+      var vv = vals.filter(function (v) { return v !== null; }); best = ln[3] > 0 ? Math.max.apply(null, vv) : Math.min.apply(null, vv);
+      if (vv.every(function (v) { return v === best; })) best = null;
+    }
+    var txt = R.map(function (r) { return ln[1](r); });
+    if (txt.every(function (t) { return t === '–'; })) return;
+    h += '<tr><td style="' + th + ';color:var(--muted);white-space:nowrap">' + ln[0] + '</td>' + R.map(function (r, i) { var ok = best !== null && vals[i] === best; return '<td style="' + th + (ok ? ';color:var(--green);font-weight:700' : '') + '">' + txt[i] + (ok ? ' ✓' : '') + '</td>'; }).join('') + '</tr>';
+  });
+  h += '</table></div><div class="small muted" style="margin-top:6px">' + (igual ? 'O ✓ verde marca o melhor valor de cada linha (maior ritmo, potência e EF; menor FC média, drift e variabilidade).' : 'Provas de modalidades diferentes: os valores não são comparáveis entre si, por isso não há destaque.') + '</div></div>';
+  return h;
 }
 function atlPhAbre(i) { ATL_PH.ab[i] = !ATL_PH.ab[i]; var b = $('atlPhBox'); if (b) b.innerHTML = atlPhCorpo(AT.d); }
 function atlPhPainel(r) {
@@ -5331,20 +5403,24 @@ function atlPhCorpo(d) {
     if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1;
     var c = x < y ? -1 : x > y ? 1 : 0; return P.asc ? c : -c;
   });
+  var ns = Object.keys(P.sel).length;
+  if (P.cmp && ns >= 2) return atlPhComparar(d);
+  P.cmp = false;
+  h += '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="small muted">Marque até 4 provas para comparar (' + ns + ' marcada' + (ns === 1 ? '' : 's') + ')</span>' + (ns >= 2 ? '<button type="button" class="btn btn-sm btn-green" onclick="atlPhCmp(true)">Comparar ' + ns + ' provas</button>' : '') + (ns ? '<button type="button" class="btn btn-sm" onclick="atlPhLimpa()">Limpar</button>' : '') + '</div>';
   var th = 'padding:6px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:top';
-  var cab = [['Data', 'd', ''], ['Prova', '', 'prova'], ['Dist.', 'dist', ''], ['Tempo', 'tempo', ''], ['Ritmo', 'ritmo', 'ritmo'], ['IF', 'if', 'if'], ['EF', 'ef', 'ef'], ['FC méd.', '', 'fc'], ['Desac.', '', 'desac']];
-  h += '<div class="card"><div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:720px;width:100%"><tr>' + cab.map(function (c) {
+  var cab = [['', '', ''], ['Data', 'd', ''], ['Prova', '', 'prova'], ['Dist.', 'dist', ''], ['Tempo', 'tempo', ''], ['Ritmo', 'ritmo', 'ritmo'], ['IF', 'if', 'if'], ['EF', 'ef', 'ef'], ['FC méd.', '', 'fc'], ['Desac.', '', 'desac']];
+  h += '<div class="card"><div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:760px;width:100%"><tr>' + cab.map(function (c) {
     var seta = P.o === c[1] ? (P.asc ? ' ↑' : ' ↓') : '';
     return '<td style="' + th + ';color:var(--muted);white-space:nowrap">' + (c[1] ? '<b style="cursor:pointer" onclick="atlPhSet(\'o\',\'' + c[1] + '\')">' + c[0] + seta + '</b>' : '<b>' + c[0] + '</b>') + (c[2] ? atlQ(c[2]) : '') + '</td>';
   }).join('') + '</tr>';
-  if (!it.length) h += '<tr><td colspan="9" class="small muted" style="padding:10px">Nenhuma prova neste tipo.</td></tr>';
+  if (!it.length) h += '<tr><td colspan="10" class="small muted" style="padding:10px">Nenhuma prova neste tipo.</td></tr>';
   it.forEach(function (x) {
     var r = x.r, aberto = !!P.ab[x.i];
     var km = r.m === 'Natação' ? Math.round(r.dist) + ' m' : atlN1(r.dist / 1000, 2) + ' km';
     var d2 = r.desac === null || r.desac === undefined ? '–' : atlN1(r.desac, 1) + '%';
-    var cel = [atlDtBr(r.d), '<b>' + (aberto ? '▾ ' : '▸ ') + esc(r.ev) + '</b><span class="small muted" style="display:block">' + esc(x.t === 'Triatlo' ? r.m + ' · Triatlo' : r.m) + '</span>', km, atlHms(r.tempo), atlRitmoLeg(r), atlN1(r.if, 2), r.ef ? atlN1(r.ef, 2) : '–', r.hrAvg || '–', d2];
+    var cel = ['<input type="checkbox" style="width:auto" ' + (P.sel[x.i] ? 'checked ' : '') + 'onclick="event.stopPropagation()" onchange="atlPhSel(' + x.i + ')" aria-label="Comparar esta prova">', atlDtBr(r.d), '<b>' + (aberto ? '▾ ' : '▸ ') + esc(r.ev) + '</b><span class="small muted" style="display:block">' + esc(x.t === 'Triatlo' ? r.m + ' · Triatlo' : r.m) + '</span>', km, atlHms(r.tempo), atlRitmoLeg(r), atlN1(r.if, 2), r.ef ? atlN1(r.ef, 2) : '–', r.hrAvg || '–', d2];
     h += '<tr style="cursor:pointer' + (aberto ? ';background:rgba(0,255,255,.06)' : '') + '" onclick="atlPhAbre(' + x.i + ')">' + cel.map(function (c) { return '<td style="' + th + '">' + c + '</td>'; }).join('') + '</tr>';
-    if (aberto) h += '<tr><td colspan="9" style="border-top:1px solid var(--line);padding:0 6px">' + atlPhPainel(r) + '</td></tr>';
+    if (aberto) h += '<tr><td colspan="10" style="border-top:1px solid var(--line);padding:0 6px">' + atlPhPainel(r) + '</td></tr>';
   });
   return h + '</table></div><div class="small muted" style="margin-top:6px">Toque numa linha para abrir ou fechar a prova. Toque no título de uma coluna para ordenar. Corrida: cadência em passos por minuto (ppm). Onde não há potenciômetro, a bike mostra só a velocidade. Para ordenar por ritmo, o app compara a velocidade média.</div></div>';
 }
