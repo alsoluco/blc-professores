@@ -4918,17 +4918,70 @@ function atlDias(dm) {
   var d = new Date(+m[3], +m[2] - 1, +m[1]), h = new Date(); h.setHours(0, 0, 0, 0);
   return Math.round((d - h) / 86400000);
 }
-/* v102: gráficos, limiares, saúde e bem-estar do atleta */
-var ATL_ZINFO = {
-  hr: { Z1: ['Recuperação', 'Soltar as pernas e se recuperar. Esforço bem fácil, dá para conversar normalmente.'], Z2: ['Base aeróbia', 'Constrói resistência e queima gordura. Respiração tranquila, frases inteiras.'], Z3: ['Ritmo moderado', 'Esforço firme e sustentável. Frases curtas; começa a pesar depois de um tempo.'], Z4: ['Limiar', 'Treina o corpo a segurar ritmo forte. Respiração ofegante, só palavras soltas.'], Z5a: ['Limiar superior', 'Esforço duro, perto do seu limite sustentável. Dura poucos minutos por vez.'], Z5b: ['Capacidade aeróbia (VO₂)', 'Muito forte. Respiração no máximo; só aguenta em tiros curtos com descanso.'], Z5c: ['Potência anaeróbia', 'Tiros máximos de segundos. Esforço explosivo, bem curto.'] },
-  pw: { Z1: ['Recuperação ativa', 'Muito leve. Serve para soltar e se recuperar.'], Z2: ['Resistência', 'Base do ciclismo. Esforço confortável por horas, dá para conversar.'], Z3: ['Tempo', 'Esforço moderado a firme. Sustentável por bastante tempo, mas já cansa.'], Z4: ['Limiar', 'Esforço duro e controlado. Aguenta de 10 a 30 minutos por bloco.'], Z5: ['VO₂ máx.', 'Muito forte. Blocos de 3 a 8 minutos, respiração no limite.'], Z6: ['Anaeróbio e acima', 'Tiros curtos e explosivos, de segundos a 2 minutos.'] }
+/* v104: visão do atleta: saúde com gráficos, dúvidas e explicações, limiares, como me sinto, provas, resumo */
+var ATL_COR = { bom: '#3ddc84', med: '#ffb020', ruim: '#ff5a5a' };
+function atlModRot(mod, gen) {
+  var f = gen === 'F', mp = { triatlo: 'Triatleta', corrida: f ? 'Corredora' : 'Corredor', ciclismo: 'Ciclista', 'natação': f ? 'Nadadora' : 'Nadador', natacao: f ? 'Nadadora' : 'Nadador', duatlo: 'Duatleta', aquatlo: 'Aquatleta', 'aquathlon': 'Aquatleta' };
+  var t = String(mod || '').trim(); if (!t) return 'Atleta BLC';
+  var partes = t.split(/\s*(?:,|\/|\+|·|\be\b)\s*/i).map(function (x) { var k = x.trim().toLowerCase(); return mp[k] || (x.trim() ? x.trim() : ''); }).filter(Boolean);
+  return partes.join(' · ') || 'Atleta BLC';
+}
+function atlQ(id, rot) { return '<button type="button" class="atl-q" title="' + esc(rot || 'O que é isto?') + '" aria-label="' + esc(rot || 'O que é isto?') + '" onclick="atlAjuda(\'' + id + '\')" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border-radius:50%;border:1px solid var(--cyan);background:transparent;color:var(--cyan);font-weight:700;font-size:13px;line-height:1;cursor:pointer;padding:0;vertical-align:middle">?</button>'; }
+function atlAjuda(id) { AT.aba = 'duv'; AT.duvId = id; atlDesenha(); setTimeout(function () { var e = $('duv-' + id); if (e) { e.open = true; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 60); }
+var ATL_DUV = [
+  ['ajuste', 'Ajuste para hoje', 'Aparece quando o seu corpo mostrou sinais de que precisa de mais descanso (HRV mais baixo, frequência cardíaca de repouso mais alta ou pouca energia).', 'Se aparecer, siga a orientação: é para você treinar com inteligência, não para parar de treinar. Quando estiver tudo dentro do esperado, não aparece nenhum alerta. Os sinais pesam mais quando vêm juntos e por mais de um dia.', 'Explicação geral. Não vem dos seus artigos.'],
+  ['hrv', 'HRV (variabilidade da frequência cardíaca)', 'É a variação, em milissegundos, do tempo entre uma batida do coração e a seguinte, medida pelo relógio enquanto você dorme. Parece estranho, mas um coração descansado varia mais de uma batida para a outra.', 'Norte: o que importa é a sua própria base (a linha tracejada), não o número dos outros. HRV acima ou perto da sua base = boa recuperação. HRV caindo por vários dias seguidos = o corpo está cansado, estressado ou doente. Em semanas pesadas é normal cair um pouco; se cair muito (mais de 15 a 20%) e vier junto com sono ruim, pegue mais leve.', 'Explicação geral. Não vem dos seus artigos (não há artigo sobre HRV na sua base).'],
+  ['fcr', 'Frequência cardíaca de repouso', 'São as batidas do coração por minuto quando você está em repouso total, medidas pelo relógio durante o sono.', 'Norte: quanto mais perto da sua base, melhor. Se ela subir de 3 a 5 batidas ou mais por vários dias, é sinal de cansaço, pouco sono, estresse, calor ou início de doença. Cair um pouco com o treino em dia é um bom sinal de condicionamento.', 'Explicação geral. Não vem dos seus artigos.'],
+  ['bb', 'Body Battery (energia do relógio)', 'É uma nota de 0 a 100 do seu relógio Garmin para a sua energia. Ela sobe quando você descansa e dorme bem e cai com treino, estresse e noites ruins. Aqui mostramos o valor máximo de cada dia, que costuma ser atingido depois de dormir.', 'Norte: um máximo alto (acima de 70 ou 80, no seu padrão) indica que você acordou recuperado. Máximos baixos por vários dias seguidos indicam que o sono e o descanso não estão dando conta da carga.', 'Explicação geral. Não vem dos seus artigos.'],
+  ['sono', 'Sono (horas por noite)', 'Média de horas dormidas por noite, segundo o relógio.', 'Norte: para a maioria dos adultos o ideal fica entre 7 e 8 horas por noite. O estudo da sua base (adultos com doença cardíaca, não atletas) mostrou que dormir 9 horas ou mais por noite esteve associado a maior risco de morte do que dormir 7 a 8 horas. Para atleta, o importante é ter regularidade e dormir mais nas semanas de carga alta. Dormir pouco por vários dias derruba o HRV e sobe a frequência cardíaca de repouso.', 'Baseado no artigo de Adebile e colegas (duração do sono e mortalidade). O ajuste para atletas é explicação geral.'],
+  ['tss', 'Carga de treino (TSS)', 'O TSS (Training Stress Score) é uma nota do TrainingPeaks que junta quanto tempo você treinou e com que intensidade. Uma hora de esforço no seu limiar vale 100 pontos. Treino fácil de uma hora vale bem menos, e um treino longo e duro vale mais.', 'Norte: leia sempre a carga (TSS) junto com as horas. Subir a carga aos poucos, de uma semana para outra, é saudável. Saltos grandes são os que mais cansam e machucam. Depois de uma semana pesada, uma semana mais leve ajuda o corpo a absorver o treino. A linha tracejada é a sua média.', 'Baseado nos slides TrainingPeaks Core Metrics (NP, IF e TSS).'],
+  ['temp', 'Temperatura do treino', 'Média da temperatura registrada pelo relógio nos seus treinos de cada dia.', 'Norte: calor sobe a frequência cardíaca e atrapalha o ritmo, mesmo com o mesmo esforço. Por isso, em dias muito quentes, olhe o esforço e a sensação, não só o ritmo ou a frequência. Beba água e eletrólitos.', 'Baseado no artigo de Coyle e González-Alonso sobre deriva cardiovascular (calor, desidratação e frequência cardíaca).'],
+  ['carga', 'Carga da semana', 'Mostra as horas e o TSS (carga) da semana mais recente, comparados com a média das semanas anteriores.', 'Norte: semana parecida com a média = rotina estável. Bem acima da média = cansaço esperado, descanse melhor. Bem abaixo = semana de recuperação ou treino que ficou faltando.', 'Baseado nos slides TrainingPeaks Core Metrics.'],
+  ['limiar', 'Limiar', 'É a intensidade em que o esforço deixa de ser confortável e passa a ser duro. Acima dela, o cansaço cresce rápido. Medimos em batimentos por minuto (limiar de FC), em ritmo (corrida) ou em watts (bike, chamado FTP).', 'Norte: o limiar é a régua de todas as zonas. Quando ele sobe, você ficou mais forte. Por isso o seu professor atualiza as zonas quando ele muda.', 'Baseado nos seus artigos sobre intensidade de treino e potência crítica, e nos métodos de zonas de Friel e Coggan.'],
+  ['zonas', 'Zonas de treinamento', 'As zonas dividem a intensidade em faixas, com base no seu limiar. Cada zona treina uma coisa diferente. A porcentagem mostrada em cada zona é a fração do seu limiar.', 'Norte: a maior parte do seu treino (cerca de 80% das sessões) deve ser fácil (zonas 1 e 2), e uma parte menor (cerca de 20%) deve ser forte. A zona do meio (3) cansa e rende menos quando vira rotina. Os estudos de Seiler e de Stöggl e Sperlich mostram que esse modelo, chamado polarizado, melhora mais a resistência de atletas.', 'Baseado em Seiler (2010), Stöggl e Sperlich (2014), Storoschuk e colegas (zona 2) e no posicionamento do ACSM sobre termos de intensidade.'],
+  ['nota', 'Nota do "Como me sinto"', 'É a média das suas respostas (energia, pernas, sono, motivação, estresse, dor e, se marcados, sintomas, hidratação e alimentação). Todas as perguntas funcionam do mesmo jeito: quanto maior a nota, melhor.', 'Norte: 4 a 5 = bom (verde). 3 a 3,9 = médio (amarelo). Abaixo de 3 = ruim (vermelho). Uma nota ruim não é bronca: é um aviso para o seu professor ajustar o treino. Olhe a tendência ao longo das semanas.', 'Questionário da BLC. Explicação geral.'],
+  ['dor', 'Dor', 'Toque no ponto do corpo em que sente dor e escolha a nota de 1 a 5. Como nas outras perguntas, quanto maior a nota, melhor: 5 é quase nenhuma dor e 1 é dor muito forte.', 'Norte: dor de leve a moderada que passa em poucos dias costuma ser cansaço do treino. Dor forte, que piora, que dói em repouso ou que muda o seu jeito de correr pede conversa com o professor e avaliação médica.', 'Explicação geral. Não vem dos seus artigos.'],
+  ['peso', 'Peso', 'Registramos o seu peso uma vez por semana para acompanhar a tendência, não o número do dia.', 'Norte: o peso varia 1 ou 2 kg ao longo do dia e com a hidratação. O que vale é a linha ao longo das semanas. Pese-se sempre nas mesmas condições (por exemplo, ao acordar, depois do banheiro).', 'Explicação geral.'],
+  ['resumo', 'Meu resumo (4 semanas)', 'É o mesmo resumo que o seu professor vê no feedback: para cada modalidade, as horas feitas e previstas, o ritmo ou a potência, o IF da semana, a faixa de frequência cardíaca mais frequente e como a sua carga se distribui entre esforços leves, moderados e fortes.', 'Norte: cumprimento do volume perto de 100% é ótimo. A distribuição ideal tem muito esforço fácil (zona 1) e pouco esforço forte (zona 3), com pouco no meio. A coluna "atual" é a semana em andamento.', 'Baseado em Seiler (2010) e Stöggl e Sperlich (2014) para a distribuição, e nos slides TrainingPeaks para IF e TSS.'],
+  ['dist', 'Distribuição de carga', 'Mostra quanto do seu tempo ficou em esforço leve (zona 1), moderado (zona 2) e forte (zona 3). O "PI" (índice de polarização) é um número que fica acima de 2 quando o treino é bem polarizado, isto é, muito leve, pouco moderado e um pouco de forte.', 'Norte: modelo polarizado (muito leve + um pouco de forte) é o mais bem estudado para melhorar resistência. Um treino em que quase tudo é moderado cansa e rende menos.', 'Baseado em Seiler (2010) e Stöggl e Sperlich (2014).'],
+  ['feedback', 'Meu feedback', 'É a leitura que o professor faz dos seus treinos da semana: pontos positivos, pontos de atenção e sugestões.', 'No fim de cada feedback há um campo para você escrever dúvidas ou comentários. O seu professor recebe um aviso e responde. Se algum treino ficou abaixo ou acima do prescrito, ou se algum dado de saúde saiu do normal, o feedback pode trazer uma pergunta para entender o motivo. Responder ajuda a ajustar o treino.', 'Explicação geral.'],
+  ['prova', 'Histórico de provas', 'Reúne todas as suas provas no TrainingPeaks, de 2025 e 2026. Em provas de triatlo, cada etapa (natação, bike e corrida) aparece em uma linha.', 'Norte: compare provas parecidas entre si (mesma distância e percurso) para ver evolução. Calor, vento, percurso e mar mudam muito o resultado.', 'Dados do TrainingPeaks.'],
+  ['ritmo', 'Ritmo, velocidade e potência', 'Na corrida, o ritmo é o tempo por quilômetro. Na natação, o tempo por 100 metros. Na bike, mostramos a velocidade média (km/h); a potência média (W) aparece quando há potenciômetro.', 'Norte: ritmo estável da primeira à última parte da prova costuma ser melhor do que sair muito forte e perder ritmo no fim.', 'Dados do TrainingPeaks.'],
+  ['if', 'IF (fator de intensidade)', 'Compara o esforço da prova com o seu limiar. IF 1,00 significa esforço igual ao do seu limiar durante a prova toda.', 'Norte: provas curtas (5 a 10 km) ficam perto de 1,00 ou um pouco acima. Meia maratona fica em torno de 0,90 a 1,00. Maratona, por volta de 0,85. Prova longa de triatlo fica mais baixa em cada etapa, porque você precisa guardar energia.', 'Baseado nos slides TrainingPeaks Core Metrics.'],
+  ['ef', 'EF (fator de eficiência)', 'Divide a sua velocidade (ou potência) pela frequência cardíaca média. Quanto mais ritmo você faz com o mesmo batimento, maior o EF.', 'Norte: EF subindo ao longo dos meses, em condições parecidas, mostra que o seu condicionamento melhorou. Compare só treinos ou provas de mesma modalidade.', 'Baseado nos slides TrainingPeaks e no conceito de eficiência cardíaca.'],
+  ['fc', 'Frequência cardíaca média e máxima', 'Média e máximo de batimentos por minuto durante a prova.', 'Norte: a FC média mostra o nível de esforço sustentado. A máxima costuma aparecer em subidas, na largada e no sprint final. Calor e desidratação sobem a FC, mesmo com o mesmo ritmo.', 'Baseado no artigo de Coyle e González-Alonso (deriva cardiovascular) e no ACSM (intensidade).'],
+  ['cad', 'Cadência', 'Na corrida, são os passos por minuto. Na bike, as pedaladas por minuto (rpm).', 'Norte: na corrida, valores de 170 a 185 passos por minuto são comuns em atletas de endurance. Na bike, de 80 a 95 rpm costuma ser um bom conforto. Cadência muito baixa na bike exige mais força a cada pedalada. As médias do TrainingPeaks podem incluir momentos parados e ficar mais baixas do que o seu ritmo real; por isso as faixas mais frequentes ao lado são melhores para olhar.', 'Baseado no artigo de Kamba e colegas (marcha, cadência e eficiência no ciclismo).'],
+  ['desac', 'Desacoplamento (deriva)', 'Compara a primeira metade da prova com a segunda metade, e mede se a frequência cardíaca subiu mais do que o ritmo (ou a potência) justificaria. Os 5 minutos iniciais ficam de fora do cálculo.', 'Norte: abaixo de 5% = muito bom, você aguentou bem. De 5 a 10% = aceitável. Acima de 10% = cansaço, calor ou ritmo forte demais no início. Em prova longa e quente é normal ficar mais alto. Valores negativos mostram que você terminou mais forte (ou com FC mais baixa) do que começou.', 'Baseado no artigo de Coyle e González-Alonso (deriva cardiovascular).'],
+  ['vi', 'Índice de variabilidade', 'Compara a potência (ou velocidade) normalizada com a média. Mostra se o seu esforço foi constante ou cheio de picos.', 'Norte: perto de 1,00 = esforço constante, o ideal para provas de ritmo. Valores acima de 1,10 indicam muita variação (subidas, arrancadas, ondas).', 'Baseado nos slides TrainingPeaks Core Metrics.'],
+  ['elev', 'Ganho e perda de elevação', 'Quantos metros de subida e de descida o percurso teve.', 'Norte: percurso com muito ganho de elevação fica mais lento e eleva a FC. Compare provas de relevo parecido.', 'Dados do TrainingPeaks.'],
+  ['faixas', 'Faixas mais frequentes', 'Mostram as 5 faixas em que você passou mais tempo na prova, em frequência cardíaca, ritmo, cadência, potência ou velocidade. Na natação, o ritmo é por 100 metros. Na bike, cadência e potência não contam os momentos em que você parou de pedalar.', 'Norte: uma prova bem executada costuma concentrar o tempo em poucas faixas vizinhas. Faixas espalhadas mostram oscilação de ritmo.', 'Cálculo da BLC a partir do arquivo do seu relógio no TrainingPeaks.'],
+  ['trava', 'Por que preciso responder toda semana?', 'O "Como me sinto" é o jeito mais rápido de o seu professor saber como você está. Ele deve ser respondido uma vez por semana, a partir de segunda-feira.', 'Até responder, o resto do app fica fechado. Leva cerca de 1 minuto.', 'Regra da BLC.']
+];
+function atlDuvPag() {
+  var h = '<div class="small muted">Toque em um tema para ler. Em cada gráfico ou número do app há um "?" que leva direto para a explicação.</div>';
+  h += ATL_DUV.map(function (x) {
+    return '<details id="duv-' + x[0] + '" class="card"' + (AT.duvId === x[0] ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600">' + esc(x[1]) + '</summary><div class="small" style="margin-top:8px;line-height:1.5">' + esc(x[2]) + '</div><div class="small" style="margin-top:8px;line-height:1.5"><b>Como ler:</b> ' + esc(x[3]) + '</div><div class="small muted" style="margin-top:8px">' + esc(x[4]) + '</div></details>';
+  }).join('');
+  return h;
+}
+var ATL_ZTX = {
+  hr: { Z1: ['Recuperar e soltar o corpo.', 'Circulação e regeneração depois de treinos duros.', 'Muito fácil. Respiração livre, dá para conversar sem parar.', '85% ou menos do limiar'], Z2: ['Construir a base aeróbia: resistência, mais mitocôndrias e melhor uso da gordura como combustível.', 'Volume e constância. É a zona que sustenta a maior parte do seu treino.', 'Confortável. Frases inteiras, com a sensação de que dá para continuar por muito tempo.', ''], Z3: ['Praticar o ritmo de provas longas e melhorar a economia.', 'Blocos moderados e sustentados.', 'Firme, mas controlado. Frases curtas. Cansa se virar rotina, por isso use com cuidado.', ''], Z4: ['Elevar o ritmo que você consegue sustentar por 30 a 60 minutos.', 'Blocos longos e controlados perto do limiar.', 'Duro, porém controlado. Respiração ofegante, poucas palavras.', ''], Z5a: ['Ampliar a capacidade logo acima do limiar.', 'Blocos de poucos minutos, com recuperação.', 'Muito duro. Perto do seu limite de sustentação.', ''], Z5b: ['Aumentar o teto do seu motor aeróbio (VO₂ máx.).', 'Tiros de 3 a 5 minutos, com recuperação do mesmo tamanho.', 'Respiração no máximo. Não dá para falar.', ''], Z5c: ['Ganhar velocidade e potência de arrancada.', 'Tiros curtos, de 10 segundos a 2 minutos, com descanso longo.', 'Explosivo. Esforço máximo por pouco tempo.', ''] },
+  pw: { Z1: ['Recuperação ativa.', 'Pedalar leve para soltar as pernas.', 'Muito leve. Quase sem esforço.', ''], Z2: ['Construir resistência de base.', 'Horas de pedal estável e confortável.', 'Confortável. Dá para conversar durante todo o treino.', ''], Z3: ['Praticar esforço contínuo de ritmo moderado.', 'Blocos longos e firmes, sem chegar ao limite.', 'Firme. Cansa se durar demais.', ''], Z4: ['Elevar o seu limiar (FTP).', 'Blocos de 10 a 30 minutos no limiar.', 'Duro e controlado. Respiração ofegante.', ''], Z5: ['Elevar o teto aeróbio (VO₂ máx.).', 'Blocos de 3 a 8 minutos, com descanso.', 'Muito forte. Respiração no limite.', ''], Z6: ['Treinar a capacidade anaeróbia.', 'Tiros de 30 segundos a 2 minutos.', 'Queimação nas pernas. Só dá para fazer poucas repetições.', ''], Z7: ['Potência neuromuscular, arrancadas.', 'Sprints de poucos segundos, com descanso completo.', 'Explosivo, máximo, muito curto.', ''] }
+};
+var ATL_ZPC = {
+  hrRun: ['até 85%', '85 a 89%', '90 a 94%', '95 a 99%', '100 a 102%', '103 a 106%', 'acima de 106%'],
+  hrBike: ['até 81%', '81 a 89%', '90 a 93%', '94 a 99%', '100 a 102%', '103 a 106%', 'acima de 106%'],
+  spRun: ['mais lento que 129%', '114 a 129%', '106 a 113%', '100 a 105%', '97 a 99%', '90 a 96%', 'mais rápido que 90%'],
+  pwBike: ['até 55%', '56 a 75%', '76 a 90%', '91 a 105%', '106 a 120%', '121 a 150%', 'acima de 150%']
 };
 function atlRitmo(v) { if (!v || v <= 0) return '--'; var s = Math.round(1000 / v); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
-function atlZonaTab(titulo, nomes, m, fmt, info, t, unTxt) {
-  var h = '<div class="card"><div class="eyebrow">' + esc(titulo) + '</div><div style="font-size:1.1rem;font-weight:600">Limiar: ' + esc(fmt(t)) + unTxt + '</div>';
+function atlZonaTab(titulo, nomes, m, fmt, tx, pcs, base, baseRot, t, unTxt, ajuda) {
+  var h = '<div class="card"><div class="eyebrow">' + esc(titulo) + atlQ(ajuda) + '</div><div style="font-size:1.1rem;font-weight:600">' + esc(baseRot) + ': ' + esc(fmt(t)) + unTxt + '</div><div class="small muted">As porcentagens são em relação ao ' + esc(base) + '.</div>';
   nomes.forEach(function (z, i) {
     var lo = i > 0 ? m[i - 1] : null, up = i < m.length ? m[i] : null, fx = lo === null ? 'até ' + fmt(up) : (up === null ? 'acima de ' + fmt(lo) : fmt(lo) + ' a ' + fmt(up));
-    var inf = info[z] || ['', '']; h += '<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>' + esc(z) + ' · ' + esc(inf[0]) + '</b><span class="small">' + esc(fx) + unTxt + '</span></div><div class="small muted">' + esc(inf[1]) + '</div></div>';
+    var inf = tx[z] || ['', '', '', ''];
+    h += '<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>' + esc(z) + '</b><span class="small"><b>' + esc(pcs[i] || '') + '</b> · ' + esc(fx) + unTxt + '</span></div>' +
+      '<div class="small" style="margin-top:4px"><b>Objetivo:</b> ' + esc(inf[0]) + '</div><div class="small"><b>Foco:</b> ' + esc(inf[1]) + '</div><div class="small"><b>Sensação:</b> ' + esc(inf[2]) + '</div></div>';
   });
   return h + '</div>';
 }
@@ -4936,29 +4989,50 @@ function atlLimiares(d) {
   var z = d.zonas, h = '';
   if (!z || !z.z) return '<div class="card"><div class="muted small">Seus limiares ainda não foram calculados. Assim que o seu professor atualizar, eles aparecem aqui.</div></div>';
   var Z = z.z, n7 = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5a', 'Z5b', 'Z5c'], r = function (x) { return String(Math.round(x)); };
-  h += '<div class="small muted">Atualizado em ' + esc(z.atualizado || '') + '. Zonas servem para controlar a intensidade: treino leve tem de ficar leve e treino forte tem de ficar forte.</div>';
-  if (Z.hrRun && Z.hrRun.m) h += atlZonaTab('Corrida · frequência cardíaca', n7, Z.hrRun.m, r, ATL_ZINFO.hr, Z.hrRun.t, ' bpm');
-  if (Z.spRun && Z.spRun.m) h += atlZonaTab('Corrida · ritmo (min/km)', n7, Z.spRun.m, atlRitmo, ATL_ZINFO.hr, Z.spRun.t, ' /km');
-  if (Z.hrBike && Z.hrBike.m) h += atlZonaTab('Bike · frequência cardíaca', n7, Z.hrBike.m, r, ATL_ZINFO.hr, Z.hrBike.t, ' bpm');
-  if (Z.pwBike && Z.pwBike.m) h += atlZonaTab('Bike · potência', ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'], Z.pwBike.m, r, ATL_ZINFO.pw, Z.pwBike.t, ' W');
+  h += '<div class="small muted">Atualizado em ' + esc(z.atualizado || '') + '. Zonas servem para controlar a intensidade: treino leve tem de ficar leve e treino forte tem de ficar forte.' + atlQ('zonas') + '</div>';
+  if (Z.hrRun && Z.hrRun.m) h += atlZonaTab('Corrida · frequência cardíaca', n7, Z.hrRun.m, r, ATL_ZTX.hr, ATL_ZPC.hrRun, 'limiar de frequência cardíaca', 'Limiar', Z.hrRun.t, ' bpm', 'limiar');
+  if (Z.spRun && Z.spRun.m) h += atlZonaTab('Corrida · ritmo (min/km)', n7, Z.spRun.m, atlRitmo, ATL_ZTX.hr, ATL_ZPC.spRun, 'ritmo de limiar', 'Limiar', Z.spRun.t, ' /km', 'limiar');
+  if (Z.hrBike && Z.hrBike.m) h += atlZonaTab('Bike · frequência cardíaca', n7, Z.hrBike.m, r, ATL_ZTX.hr, ATL_ZPC.hrBike, 'limiar de frequência cardíaca', 'Limiar', Z.hrBike.t, ' bpm', 'limiar');
+  if (Z.pwBike && Z.pwBike.m) { var np = Z.pwBike.m.length + 1; h += atlZonaTab('Bike · potência', ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7'].slice(0, np), Z.pwBike.m, r, ATL_ZTX.pw, ATL_ZPC.pwBike, 'FTP (potência no limiar)', 'FTP', Z.pwBike.t, ' W', 'limiar'); }
   if (d.limiares && d.limiares.length) h += '<div class="eyebrow" style="margin-top:6px">Avisos de novo limiar</div>' + d.limiares.map(function (x) { return '<div class="card"><div class="eyebrow">' + esc(x.quando) + '</div><h3>' + esc(x.titulo) + '</h3><div class="small" style="white-space:pre-wrap">' + esc(x.texto) + '</div></div>'; }).join('');
   return h;
 }
-function atlBarras(titulo, sem, f, un, dec) {
-  var v = sem.map(f), mx = Math.max.apply(null, v.map(function (x) { return x || 0; }).concat([1]));
-  return '<div class="card"><div class="eyebrow">' + esc(titulo) + '</div>' + sem.map(function (w, i) {
-    var x = v[i];
-    return '<div class="row" style="align-items:center;gap:8px;margin-top:6px"><span class="small muted" style="width:44px">' + fbFd(w.sem) + '</span><div style="flex:1;background:var(--line);border-radius:4px;height:14px"><div style="width:' + (x ? Math.max(3, Math.round(100 * x / mx)) : 0) + '%;height:14px;border-radius:4px;background:var(--green)"></div></div><b class="small" style="width:70px;text-align:right">' + (x === null || x === undefined ? '--' : x.toFixed(dec) + un) + '</b></div>';
-  }).join('') + '</div>';
-}
 function atlHoras(w) { return (w.corH || 0) + (w.bikH || 0) + (w.natH || 0) + (w.outH || 0); }
-function atlGraficos(d) {
-  var sem = d.semanas || [];
-  if (!sem.length) return '<div class="card"><div class="muted small">Ainda não há semanas registradas.</div></div>';
-  return '<div class="small muted">As 4 últimas semanas, iguais ao resumo do seu feedback.</div>' +
-    atlBarras('Volume de treino (horas)', sem, atlHoras, ' h', 1) + atlBarras('Carga de treino (TSS)', sem, function (w) { return w.tss; }, '', 0) +
-    '<div class="card"><div class="eyebrow">Horas por modalidade</div><div class="small">' + sem.map(function (w) { return '<div style="margin-top:6px"><b>' + fbFd(w.sem) + '</b> · Corrida ' + (w.corH || 0).toFixed(1) + ' h' + (w.corKm ? ' (' + w.corKm.toFixed(0) + ' km)' : '') + ' · Bike ' + (w.bikH || 0).toFixed(1) + ' h' + (w.bikKm ? ' (' + w.bikKm.toFixed(0) + ' km)' : '') + ' · Natação ' + (w.natH || 0).toFixed(1) + ' h' + (w.natM ? ' (' + w.natM.toFixed(0) + ' m)' : '') + '</div>'; }).join('') + '</div></div>' +
-    atlBarras('HRV média', sem, function (w) { return w.hrv; }, ' ms', 0) + atlBarras('FC de repouso (bpm)', sem, function (w) { return w.fcr; }, '', 0) + atlBarras('Sono médio (horas)', sem, function (w) { return w.sono; }, ' h', 1);
+function atlLeit(chave, t) {
+  var m = {
+    hrv: ['O seu HRV caiu nos últimos 7 dias. O corpo pode estar ainda se recuperando: olhe o sono, o estresse e a carga da semana.', 'O seu HRV subiu nos últimos 7 dias. Bom sinal de recuperação.', 'O seu HRV está estável.'],
+    rhr: ['A sua frequência cardíaca de repouso subiu nos últimos 7 dias. Pode ser cansaço, calor, pouco sono ou estresse.', 'A sua frequência cardíaca de repouso caiu nos últimos 7 dias. Bom sinal, se vier junto com boa energia.', 'A sua frequência cardíaca de repouso está estável.'],
+    bb: ['A sua energia máxima do dia caiu nos últimos 7 dias. Priorize dormir bem e comer direito.', 'A sua energia máxima do dia subiu nos últimos 7 dias. Você está acordando mais recuperado.', 'A sua energia máxima do dia está estável.'],
+    sono: ['Você está dormindo menos do que antes. Tente recuperar as horas de sono, principalmente em semana de treino pesado.', 'Você está dormindo mais do que antes. Ótimo para a recuperação.', 'O seu sono está estável.']
+  }[chave];
+  if (!m) return '';
+  return t.dir === 'sem dados' ? 'Ainda não há dados suficientes.' : (t.cor === '#ff5a5a' ? m[0] : (t.cor === 'var(--cyan)' ? m[1] : m[2]));
+}
+function atlGrafBox(tit, ajuda, t, graf, leit) {
+  return '<div class="card"><div style="font-size:.9rem;font-weight:700">' + esc(tit) + atlQ(ajuda) + '</div><div style="font-size:.8rem;color:' + t.cor + ';font-weight:600">' + esc(t.txt) + '</div>' + graf + (leit ? '<div class="small" style="margin-top:6px;padding:6px 8px;border-left:3px solid ' + (t.cor === '#ff5a5a' ? '#ff5a5a' : 'var(--cyan)') + '"><b>Leitura:</b> ' + esc(leit) + '</div>' : '') + '</div>';
+}
+function atlSaudeGraficos(d) {
+  var S2 = d.serie && d.serie.tem ? d.serie : null, sr = S2 ? S2.serie : null;
+  if (!sr || !sr.d) return '<div class="card"><div class="muted small">Os gráficos de recuperação aparecem depois da próxima leitura do seu relógio (todo dia de manhã).</div></div>';
+  var b = sr.base || {}, h = '';
+  [['HRV (ms)', 'hrv', 'hrv', b.hrv, 'var(--cyan)', true], ['Frequência cardíaca de repouso (bpm)', 'rhr', 'fcr', b.rhr, '#ff8a3d', false], ['Energia: Body Battery máximo', 'bb', 'bb', b.bb, '#3ddc84', true]].concat(sr.sono ? [['Sono (horas por noite)', 'sono', 'sono', b.sono, '#6ea8ff', true]] : []).forEach(function (c) {
+    var t = saTend(sr[c[1]], c[5]);
+    h += atlGrafBox(c[0], c[2], t, saGraf(c[0], sr, c[1], c[3], c[4]), atlLeit(c[1], t));
+  });
+  if (sr.sem && sr.sem.length) {
+    var n2 = sr.sem.length, comp = sr.sem[n2 - 2], bs = b.sem, pc = (comp != null && bs) ? Math.round((comp - bs) / bs * 100) : null;
+    h += '<div class="card"><div style="font-size:.9rem;font-weight:700">Carga de treino: TSS por semana' + atlQ('tss') + '</div><div style="font-size:.8rem;font-weight:600">Última semana completa (' + esc((sr.semL || [])[n2 - 2] || '') + '): ' + Math.round(comp || 0) + (pc !== null ? ' (' + (pc >= 0 ? '+' : '') + pc + '% em relação à média, ' + Math.round(bs) + ')' : '') + '. Semana atual: ' + Math.round(sr.sem[n2 - 1] || 0) + '.</div>' + saGrafSem(sr) +
+      '<div class="small" style="margin-top:6px;padding:6px 8px;border-left:3px solid var(--cyan)"><b>Leitura:</b> ' + (pc === null ? 'Ainda não há média para comparar.' : (pc > 20 ? 'A última semana foi bem mais pesada do que a sua média. É normal sentir cansaço e ver o HRV cair um pouco. Durma bem.' : (pc < -20 ? 'A última semana foi bem mais leve do que a sua média. Boa para recuperar.' : 'A última semana ficou perto da sua média.'))) + '</div></div>';
+  }
+  if (sr.tempTem && !sr.tempSem && (sr.temp || []).some(function (v) { return v != null; })) {
+    var tt = saTend(sr.temp, null);
+    h += atlGrafBox('Temperatura do treino (°C): média do dia', 'temp', tt, saGraf('Temperatura do treino', { d: sr.d, temp: sr.temp, tempD: [] }, 'temp', null, '#ff6b9d'), 'Dia sem ponto: sem treino ou sem leitura de temperatura. Em dia quente, a frequência cardíaca sobe e o ritmo cai; guie-se pelo esforço.');
+  }
+  if (S2.leitura) {
+    var forte = S2.leitura === 'Sem explicação pela carga';
+    h += '<div class="card" style="border-left:3px solid ' + (forte ? '#ff5a5a' : 'var(--cyan)') + '"><b>Leitura geral:</b> <span class="small">' + (forte ? 'Os seus sinais de recuperação estão piores do que a sua carga de treino explicaria. Cuide do sono, do estresse e da alimentação e converse com o seu professor.' : 'Os seus sinais de recuperação estão compatíveis com a sua carga de treino recente.') + '</span></div>';
+  }
+  return h;
 }
 function atlSaude(d) {
   var a = d.saudeAt, sem = d.semanas || [], h = '', u = sem[sem.length - 1], ant = sem.slice(0, -1), mh = ant.length ? ant.reduce(function (t, w) { return t + atlHoras(w); }, 0) / ant.length : 0, mt = ant.length ? ant.reduce(function (t, w) { return t + (w.tss || 0); }, 0) / ant.length : 0;
@@ -4966,50 +5040,190 @@ function atlSaude(d) {
   if (a) {
     var forte = (a.hrv !== null && a.hrv <= -20) || (a.bb !== null && a.bb <= -20);
     h += '<div class="card"><div class="eyebrow">Última leitura · ' + fbFd(a.data) + '</div><div class="row" style="gap:14px;flex-wrap:wrap"><div><div class="small muted">HRV</div><b>' + pc(a.hrv) + '</b></div><div><div class="small muted">FC de repouso</div><b>' + pc(a.fc) + '</b></div><div><div class="small muted">Energia (Body Battery)</div><b>' + pc(a.bb) + '</b></div></div><div class="small muted">Comparado com a sua média das últimas 4 semanas.</div></div>' +
-      '<div class="card"><div class="eyebrow">Ajuste para hoje</div><div class="small">' + (forte
+      '<div class="card"><div class="eyebrow">Ajuste para hoje' + atlQ('ajuste') + '</div><div class="small">' + (forte
         ? '<b>Seu corpo está pedindo menos.</b> Se estiver muito cansado, troque o treino de hoje por descanso ou, no máximo, 30 a 40 minutos bem leves (Z1/Z2). Durma bem, hidrate-se e se alimente direito. Se o treino for forte, reduza o volume ou a intensidade.'
         : '<b>Sinal de atenção.</b> Faça o treino com o ritmo guiado pela sensação. Se as pernas estiverem pesadas, fique na zona leve e corte o que for tiro. Priorize o sono.') + '</div></div>';
   } else h += '<div class="card"><div class="small"><b>Sem sinal de alerta nos últimos 7 dias.</b> Seus dados de recuperação estão dentro do esperado.</div></div>';
-  if (u) h += '<div class="card"><div class="eyebrow">Carga da semana de ' + fbFd(u.sem) + '</div><div class="small">Volume: <b>' + atlHoras(u).toFixed(1) + ' h</b>' + (mh ? ' (média anterior ' + mh.toFixed(1) + ' h)' : '') + ' · Carga (TSS): <b>' + (u.tss !== null ? Math.round(u.tss) : '--') + '</b>' + (mt ? ' (média anterior ' + Math.round(mt) + ')' : '') + '</div><div class="small muted">Sempre leia a recuperação junto com a carga (TSS) e o volume em horas.</div></div>';
-  h += '<div class="card"><div class="small"><b>Importante:</b> nas fases de treino mais pesado é normal o HRV cair e a FC de repouso subir um pouco. Nesses momentos, o mais importante é priorizar o sono. Se o cansaço vier junto com dor, febre ou mal-estar, avise o seu professor e procure um médico.</div></div>';
+  if (u) h += '<div class="card"><div class="eyebrow">Carga da semana de ' + fbFd(u.sem) + atlQ('carga') + '</div><div class="small">Volume: <b>' + atlHoras(u).toFixed(1) + ' h</b>' + (mh ? ' (média anterior ' + mh.toFixed(1) + ' h)' : '') + ' · Carga (TSS): <b>' + (u.tss !== null ? Math.round(u.tss) : '--') + '</b>' + (mt ? ' (média anterior ' + Math.round(mt) + ')' : '') + '</div><div class="small muted">Sempre leia a recuperação junto com a carga (TSS) e o volume em horas.</div></div>';
+  h += '<div class="card"><div class="small"><b>Importante:</b> nas fases de treino mais pesado é normal o HRV cair e a FC de repouso subir um pouco. Nesses momentos, o mais importante é priorizar o sono. Leia sempre o TSS junto com as horas. Se o cansaço vier junto com dor, febre ou mal-estar, avise o seu professor e procure um médico.</div></div>';
+  h += '<div class="eyebrow" style="margin-top:6px">Gráficos de recuperação</div>' + atlSaudeGraficos(d);
   if (d.saude && d.saude.length) h += '<div class="eyebrow" style="margin-top:6px">Mensagens do seu professor</div>' + d.saude.map(function (x) { return '<div class="card"><div class="eyebrow">' + esc(x.quando) + '</div><div class="small" style="white-space:pre-wrap">' + esc(x.texto) + '</div></div>'; }).join('');
   return h + '<div class="small muted">Isto não é diagnóstico.</div>';
 }
-var ATL_BE = { e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '' };
-var ATL_REG = ['Panturrilha', 'Coxa', 'Joelho', 'Quadril', 'Lombar', 'Ombro', 'Pé/tornozelo', 'Outra'], ATL_DOE = ['Febre', 'Gripe ou resfriado', 'Garganta', 'Problema de estômago', 'Tontura', 'Falta de ar'];
-function atlNota(k, rot, op) {
-  return '<div style="margin-top:10px"><label>' + rot + (op ? ' <span class="muted small">(opcional)</span>' : '') + '</label><div class="row" style="gap:6px">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="btn btn-sm' + (ATL_BE[k] === n ? ' btn-green' : '') + '" onclick="ATL_BE.' + k + '=' + n + ';atlBeRedes()">' + n + '</button>'; }).join('') + '</div></div>';
+
+/* ---- Como me sinto ---- */
+var ATL_BE = { e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '', sel: null };
+var ATL_DOE = ['Febre', 'Gripe ou resfriado', 'Garganta', 'Problema de estômago', 'Tontura', 'Falta de ar'];
+function atlBeZera() { ATL_BE = { e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '', sel: null }; }
+function atlFaixaCor(n) { return n >= 4 ? ATL_COR.bom : (n >= 3 ? ATL_COR.med : ATL_COR.ruim); }
+function atlFaixaTxt(n) { return n >= 4 ? 'Bom' : (n >= 3 ? 'Médio' : 'Ruim'); }
+var ATL_CORPO_F = [['Pescoço', 100, 36], ['Ombro direito', 70, 50], ['Ombro esquerdo', 130, 50], ['Peito', 100, 62], ['Braço direito', 58, 76], ['Braço esquerdo', 142, 76], ['Abdômen', 100, 90], ['Quadril direito', 84, 108], ['Quadril esquerdo', 116, 108], ['Coxa direita', 82, 134], ['Coxa esquerda', 118, 134], ['Joelho direito', 83, 158], ['Joelho esquerdo', 117, 158], ['Canela direita', 83, 182], ['Canela esquerda', 117, 182], ['Pé direito', 83, 208], ['Pé esquerdo', 117, 208]];
+var ATL_CORPO_C = [['Costas (parte alta)', 100, 58], ['Lombar', 100, 92], ['Glúteo direito', 118, 112], ['Glúteo esquerdo', 82, 112], ['Posterior da coxa direita', 118, 136], ['Posterior da coxa esquerda', 82, 136], ['Panturrilha direita', 117, 174], ['Panturrilha esquerda', 83, 174], ['Tendão de Aquiles direito', 117, 198], ['Tendão de Aquiles esquerdo', 83, 198]];
+function atlCorpoSvg(titulo, pts, costas) {
+  var cc = 'var(--line)', s = '<svg viewBox="36 0 128 222" width="100%" style="max-width:200px;display:block;margin:0 auto" role="img" aria-label="' + esc(titulo) + '">';
+  s += '<g fill="none" stroke="' + cc + '" stroke-width="15" stroke-linecap="round" opacity=".9"><line x1="100" y1="44" x2="100" y2="100"/><line x1="76" y1="50" x2="124" y2="50"/><line x1="70" y1="52" x2="58" y2="88"/><line x1="130" y1="52" x2="142" y2="88"/><line x1="86" y1="104" x2="84" y2="205"/><line x1="114" y1="104" x2="116" y2="205"/></g><circle cx="100" cy="20" r="13" fill="' + cc + '"/>';
+  s += '<text x="100" y="219" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">' + (costas ? 'costas' : 'frente') + '</text>';
+  pts.forEach(function (p) {
+    var v = ATL_BE.dor[p[0]], sel = ATL_BE.sel === p[0];
+    s += '<g onclick="atlDorSel(\'' + p[0].replace(/'/g, '') + '\')" style="cursor:pointer"><circle cx="' + p[1] + '" cy="' + p[2] + '" r="' + (v ? 9 : 7) + '" fill="' + (v ? atlFaixaCor(v) : 'transparent') + '" stroke="' + (sel ? 'var(--cyan)' : (v ? atlFaixaCor(v) : 'currentColor')) + '" stroke-width="' + (sel ? 3 : 1.5) + '" opacity="' + (v || sel ? 1 : .55) + '"/>' + (v ? '<text x="' + p[1] + '" y="' + (p[2] + 3.5) + '" font-size="10" font-weight="700" text-anchor="middle" fill="#000">' + v + '</text>' : '') + '<circle cx="' + p[1] + '" cy="' + p[2] + '" r="14" fill="transparent"/></g>';
+  });
+  return s + '</svg>';
 }
-function atlBeRedes() { var t = $('atlTx') ? $('atlTx').value : ''; atlDesenha(); if ($('atlTx')) $('atlTx').value = t; }
+function atlDorSel(k) { ATL_BE.sel = k; ATL_BE.semDor = false; atlBeRedes(); }
+function atlDorNota(n) { if (!ATL_BE.sel) return; if (n) ATL_BE.dor[ATL_BE.sel] = n; else delete ATL_BE.dor[ATL_BE.sel]; ATL_BE.sel = null; atlBeRedes(); }
+function atlNota(k, rot, dica) {
+  return '<div style="margin-top:12px"><label>' + rot + '</label>' + (dica ? '<div class="small muted">' + dica + '</div>' : '') + '<div class="row" style="gap:6px;margin-top:4px">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="btn btn-sm' + (ATL_BE[k] === n ? ' btn-green' : '') + '" style="min-width:42px" onclick="ATL_BE.' + k + '=' + n + ';atlBeRedes()">' + n + '</button>'; }).join('') + '</div></div>';
+}
+function atlBeRedes() { var t = $('atlTx') ? $('atlTx').value : '', p = $('atlPeso') ? $('atlPeso').value : ''; atlDesenha(); if ($('atlTx')) $('atlTx').value = t; if ($('atlPeso')) $('atlPeso').value = p; }
+function atlBeGraf(hist) {
+  var l = hist.filter(function (x) { return x.nota !== null; });
+  if (!l.length) return '';
+  var W = 320, H = 190, L = 24, R = 12, T = 12, B = 26, n = l.length;
+  function X(i) { return L + (n < 2 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)); }
+  function Y(v) { return T + (5 - v) * (H - T - B) / 4; }
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Nota semanal do como me sinto" style="display:block;overflow:visible">';
+  s += '<rect x="' + L + '" y="' + Y(5) + '" width="' + (W - L - R) + '" height="' + (Y(4) - Y(5)) + '" fill="' + ATL_COR.bom + '" opacity=".18"/><rect x="' + L + '" y="' + Y(4) + '" width="' + (W - L - R) + '" height="' + (Y(3) - Y(4)) + '" fill="' + ATL_COR.med + '" opacity=".18"/><rect x="' + L + '" y="' + Y(3) + '" width="' + (W - L - R) + '" height="' + (Y(1) - Y(3)) + '" fill="' + ATL_COR.ruim + '" opacity=".18"/>';
+  [1, 2, 3, 4, 5].forEach(function (v) { s += '<text x="2" y="' + (Y(v) + 3) + '" font-size="9" fill="currentColor" opacity=".7">' + v + '</text>'; });
+  var p = ''; l.forEach(function (x, i) { p += (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x.nota).toFixed(1) + ' '; });
+  s += '<path d="' + p + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" opacity=".8"/>';
+  l.forEach(function (x, i) {
+    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(x.nota).toFixed(1) + '" r="4.5" fill="' + atlFaixaCor(x.nota) + '" stroke="#000" stroke-width=".6"/><text x="' + X(i).toFixed(1) + '" y="' + (Y(x.nota) - 8).toFixed(1) + '" font-size="9.5" font-weight="700" text-anchor="middle" fill="currentColor">' + String(x.nota).replace('.', ',') + '</text>';
+    if (n <= 8 || i % 2 === n % 2) s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" font-size="8.5" text-anchor="middle" fill="currentColor" opacity=".7">' + fbFd(x.sem) + '</text>';
+  });
+  return s + '</svg>';
+}
+function atlPesoGraf(hist) {
+  var l = hist.filter(function (x) { return x.peso; });
+  if (l.length < 2) return '';
+  var W = 320, H = 130, L = 30, R = 12, T = 14, B = 24, n = l.length, v = l.map(function (x) { return x.peso; }), mn = Math.min.apply(null, v) - 1, mx = Math.max.apply(null, v) + 1;
+  function X(i) { return L + i * (W - L - R) / (n - 1); }
+  function Y(q) { return T + (mx - q) * (H - T - B) / (mx - mn); }
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Peso por semana" style="display:block;overflow:visible"><text x="0" y="' + (T + 4) + '" font-size="9" fill="currentColor" opacity=".6">' + mx.toFixed(0) + '</text><text x="0" y="' + (H - B) + '" font-size="9" fill="currentColor" opacity=".6">' + mn.toFixed(0) + '</text>';
+  s += '<path d="' + l.map(function (x, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(x.peso).toFixed(1); }).join(' ') + '" fill="none" stroke="var(--cyan)" stroke-width="2"/>';
+  l.forEach(function (x, i) { s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(x.peso).toFixed(1) + '" r="3.5" fill="var(--cyan)"/><text x="' + X(i).toFixed(1) + '" y="' + (Y(x.peso) - 7).toFixed(1) + '" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor">' + String(x.peso).replace('.', ',') + '</text>'; if (n <= 8 || i % 2 === n % 2) s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" font-size="8.5" text-anchor="middle" fill="currentColor" opacity=".7">' + fbFd(x.sem) + '</text>'; });
+  return s + '</svg>';
+}
 function atlBemForm(be) {
-  var h = '<div class="card"><div class="eyebrow">Como me sinto · semana de ' + fbFd(be.semana || '') + '</div>' + (be.feito ? '<div class="ok">Já respondido nesta semana. Obrigado! Você pode atualizar abaixo.</div>' : '<div class="small muted">Responda uma vez por semana. Leva 1 minuto. Notas de 1 (pior) a 5 (melhor).</div>');
-  h += atlNota('e', 'Energia') + atlNota('c', 'Pernas (5 = leves, 1 = muito pesadas)') + atlNota('s', 'Sono') + atlNota('m', 'Motivação', 1) + atlNota('x', 'Estresse (5 = tranquilo)', 1);
-  h += '<div style="margin-top:10px"><label>Dor</label><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm' + (ATL_BE.semDor ? ' btn-green' : '') + '" onclick="ATL_BE.semDor=!ATL_BE.semDor;if(ATL_BE.semDor)ATL_BE.dor={};atlBeRedes()">Sem dor</button>' + ATL_REG.map(function (r) {
-    var v = ATL_BE.dor[r]; return '<button type="button" class="btn btn-sm' + (v ? ' btn-green' : '') + '" onclick="atlDorCic(\'' + r + '\')">' + r + (v ? ' · ' + v : '') + '</button>';
-  }).join('') + '</div><div class="small muted">Toque de novo para mudar: leve, moderada ou forte.</div></div>';
-  h += '<div style="margin-top:10px"><label>Doença ou sintomas</label><div class="row" style="gap:6px;flex-wrap:wrap">' + ATL_DOE.map(function (r) { return '<button type="button" class="btn btn-sm' + (ATL_BE.doe[r] ? ' btn-green' : '') + '" onclick="ATL_BE.doe[\'' + r + '\']=!ATL_BE.doe[\'' + r + '\'];atlBeRedes()">' + r + '</button>'; }).join('') + '</div><div class="small muted">Se não marcar nada, entendemos que está tudo bem.</div></div>';
-  ['hi', 'al'].forEach(function (k) { h += '<div style="margin-top:10px"><label>' + (k === 'hi' ? 'Hidratação' : 'Alimentação') + ' <span class="muted small">(opcional)</span></label><div class="row" style="gap:6px">' + ['boa', 'média', 'ruim'].map(function (v) { return '<button type="button" class="btn btn-sm' + (ATL_BE[k] === v ? ' btn-green' : '') + '" onclick="ATL_BE.' + k + '=\'' + v + '\';atlBeRedes()">' + v + '</button>'; }).join('') + '</div></div>'; });
-  h += '<div style="margin-top:10px"><label for="atlTx">Quer contar mais alguma coisa? <span class="muted small">(opcional)</span></label><textarea id="atlTx" rows="3" maxlength="3000"></textarea></div>';
+  var B = ATL_BE, h = '<div class="card"><div class="eyebrow">Como me sinto · semana de ' + fbFd(be.semana || '') + atlQ('nota') + '</div>';
+  h += be.feito ? '<div class="ok">Já respondido nesta semana. Obrigado! Você pode atualizar abaixo.</div>' : '<div class="small muted">Responda uma vez por semana. Leva 1 minuto. Em todas as perguntas, <b>quanto maior a nota, melhor</b>: 1 é o pior e 5 é o melhor.' + atlQ('trava') + '</div>';
+  h += '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><span class="tag" style="border-color:' + ATL_COR.bom + ';color:' + ATL_COR.bom + '">4 a 5 · bom</span><span class="tag" style="border-color:' + ATL_COR.med + ';color:' + ATL_COR.med + '">3 · médio</span><span class="tag" style="border-color:' + ATL_COR.ruim + ';color:' + ATL_COR.ruim + '">1 a 2 · ruim</span></div>';
+  h += atlNota('e', 'Energia', '1 = sem energia, 5 = cheio de energia') + atlNota('c', 'Pernas', '1 = muito pesadas, 5 = leves') + atlNota('s', 'Sono', '1 = dormi muito mal, 5 = dormi muito bem') + atlNota('m', 'Motivação', '1 = sem vontade, 5 = muito motivado') + atlNota('x', 'Estresse', '1 = muito estressado, 5 = tranquilo');
+  h += '<div style="margin-top:14px"><label>Dor' + atlQ('dor') + '</label><div class="small muted">Toque no ponto do corpo onde sente dor e dê a nota: 5 = quase nenhuma dor, 1 = dor muito forte.</div><div class="row" style="gap:6px;margin:6px 0"><button type="button" class="btn btn-sm' + (B.semDor ? ' btn-green' : '') + '" onclick="ATL_BE.semDor=!ATL_BE.semDor;if(ATL_BE.semDor){ATL_BE.dor={};ATL_BE.sel=null}atlBeRedes()">Sem dor</button></div>';
+  h += '<div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0">' + atlCorpoSvg('Corpo, frente', ATL_CORPO_F, false) + '</div><div style="flex:1;min-width:0">' + atlCorpoSvg('Corpo, costas', ATL_CORPO_C, true) + '</div></div>';
+  if (B.sel) h += '<div class="card" style="margin-top:8px"><div><b>' + esc(B.sel) + '</b>: qual a nota?</div><div class="small muted">5 = quase nenhuma dor · 1 = dor muito forte</div><div class="row" style="gap:6px;margin-top:6px">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="btn btn-sm" style="min-width:42px;border-color:' + atlFaixaCor(n) + '" onclick="atlDorNota(' + n + ')">' + n + '</button>'; }).join('') + '<button type="button" class="btn btn-sm btn-line" onclick="atlDorNota(0)">Tirar</button></div></div>';
+  var ks = Object.keys(B.dor); if (ks.length) h += '<div class="small" style="margin-top:8px">' + ks.map(function (k) { return '<span style="color:' + atlFaixaCor(B.dor[k]) + '"><b>' + esc(k) + ': ' + B.dor[k] + '</b></span>'; }).join(' · ') + '</div>';
+  h += '</div>';
+  h += '<div style="margin-top:12px"><label>Doença ou sintomas</label><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + ATL_DOE.map(function (r) { return '<button type="button" class="btn btn-sm' + (B.doe[r] ? ' btn-green' : '') + '" onclick="ATL_BE.doe[\'' + r + '\']=!ATL_BE.doe[\'' + r + '\'];atlBeRedes()">' + r + '</button>'; }).join('') + '</div><div class="small muted">Se não marcar nada, entendemos que está tudo bem.</div></div>';
+  ['hi', 'al'].forEach(function (k) { h += '<div style="margin-top:12px"><label>' + (k === 'hi' ? 'Hidratação' : 'Alimentação') + ' <span class="muted small">(opcional)</span></label><div class="row" style="gap:6px;margin-top:4px">' + ['boa', 'média', 'ruim'].map(function (v) { return '<button type="button" class="btn btn-sm' + (B[k] === v ? ' btn-green' : '') + '" onclick="ATL_BE.' + k + '=\'' + v + '\';atlBeRedes()">' + v + '</button>'; }).join('') + '</div></div>'; });
+  h += '<div style="margin-top:12px"><label for="atlPeso">Peso (kg)' + atlQ('peso') + '</label><input id="atlPeso" type="text" inputmode="decimal" placeholder="' + (be.ultimoPeso ? 'Semana passada: ' + String(be.ultimoPeso).replace('.', ',') : 'Ex.: 62,5') + '" style="max-width:240px"></div>';
+  h += '<div style="margin-top:12px"><label for="atlTx">Quer contar mais alguma coisa? <span class="muted small">(opcional)</span></label><textarea id="atlTx" rows="3" maxlength="3000"></textarea></div>';
   h += '<div style="margin-top:12px">' + (AT.prev ? '<div class="small muted">Você está na visão do atleta: o envio fica desativado.</div>' : '<button type="button" class="btn btn-green" id="atlBeBt" onclick="atlBeEnvia()">Enviar</button>') + '</div></div>';
+  var hist = be.hist || [];
+  if (hist.length) {
+    h += '<div class="card"><div class="eyebrow">Minha evolução (quanto maior, melhor)' + atlQ('nota') + '</div>' + atlBeGraf(hist) + '<div class="small muted">Faixas: verde = bom (4 a 5), amarelo = médio (3 a 3,9), vermelho = ruim (abaixo de 3).</div></div>';
+    var pg = atlPesoGraf(hist); if (pg) h += '<div class="card"><div class="eyebrow">Meu peso (kg)' + atlQ('peso') + '</div>' + pg + '</div>';
+    h += '<div class="card"><div class="eyebrow">Últimas semanas</div>' + hist.slice().reverse().slice(0, 8).map(function (x) { return '<div class="row" style="justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:5px 0"><span class="small">' + fbFd(x.sem) + '</span><span class="small">' + (x.peso ? String(x.peso).replace('.', ',') + ' kg' : '') + '</span><b style="color:' + (x.nota === null ? 'inherit' : atlFaixaCor(x.nota)) + '">' + (x.nota === null ? '--' : String(x.nota).replace('.', ',') + ' · ' + atlFaixaTxt(x.nota)) + '</b></div>'; }).join('') + '</div>';
+  }
   return h;
 }
-function atlDorCic(r) { var c = { undefined: 'leve', leve: 'moderada', moderada: 'forte', forte: undefined }; var n = c[ATL_BE.dor[r]]; if (n) ATL_BE.dor[r] = n; else delete ATL_BE.dor[r]; ATL_BE.semDor = false; atlBeRedes(); }
 function atlBeEnvia() {
-  var tx = $('atlTx') ? $('atlTx').value : '', B = ATL_BE;
-  if (!B.e || !B.c || !B.s) return aviso('Responda energia, pernas e sono.');
-  if (!B.semDor && !Object.keys(B.dor).length) return aviso('Marque "Sem dor" ou onde sente dor.');
+  var tx = $('atlTx') ? $('atlTx').value : '', B = ATL_BE, pe = $('atlPeso') ? $('atlPeso').value : '';
+  if (!B.e || !B.c || !B.s || !B.m || !B.x) return aviso('Responda todas as perguntas de 1 a 5.');
+  if (!B.semDor && !Object.keys(B.dor).length) return aviso('Marque "Sem dor" ou toque no corpo onde sente dor.');
+  if (!String(pe).trim()) return aviso('Informe o seu peso em kg.');
   $('atlBeBt').disabled = true;
-  call('atlBemEstar', { energia: B.e, cansaco: B.c, sono: B.s, motivacao: B.m, estresse: B.x, dor: B.dor, semDor: B.semDor, doenca: Object.keys(B.doe).filter(function (k) { return B.doe[k]; }), hidratacao: B.hi, alimentacao: B.al, texto: tx }).then(function (r) {
-    ATL_BE = { e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '' };
-    AT.aba = 'ini'; return aviso(r.urgente ? 'Enviado. Como você marcou dor forte ou sintoma, o seu professor vai ser avisado. Se piorar, procure um médico.' : 'Enviado. Obrigado!');
+  call('atlBemEstar', { energia: B.e, cansaco: B.c, sono: B.s, motivacao: B.m, estresse: B.x, dor: B.dor, semDor: B.semDor, doenca: Object.keys(B.doe).filter(function (k) { return B.doe[k]; }), hidratacao: B.hi, alimentacao: B.al, peso: pe, texto: tx }).then(function (r) {
+    atlBeZera(); AT.aba = 'ini';
+    return aviso((r.urgente ? 'Enviado. Como você marcou dor forte ou sintoma, procure o seu professor e, se piorar, um médico.' : 'Enviado. Obrigado!') + (r.nota ? ' Sua nota da semana: ' + String(r.nota).replace('.', ',') + ' (' + atlFaixaTxt(r.nota) + ').' : ''));
   }).then(atlTela).catch(function (e) { if ($('atlBeBt')) $('atlBeBt').disabled = false; aviso(e.message); });
+}
+/* ---- Provas (histórico) ---- */
+function atlHms(s) { s = Math.round(s || 0); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + x).slice(-2); }
+function atlPace(sec) { sec = Math.round(sec); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+function atlDtBr(d) { return String(d).slice(8, 10) + '/' + String(d).slice(5, 7) + '/' + String(d).slice(0, 4); }
+function atlN1(v, c) { return v === null || v === undefined || isNaN(v) ? '–' : String(Math.round(v * Math.pow(10, c || 0)) / Math.pow(10, c || 0)).replace('.', ','); }
+function atlRitmoLeg(r) {
+  if (!r.vAvg) return '–';
+  if (r.m === 'Corrida') return atlPace(1000 / r.vAvg) + ' /km';
+  if (r.m === 'Natação') return atlPace(100 / r.vAvg) + ' /100 m';
+  return atlN1(r.vAvg * 3.6, 1) + ' km/h' + (r.pwAvg ? ' · ' + r.pwAvg + ' W' : '');
+}
+function atlFaixaRot(k, lo, m) {
+  if (k === 'fc') return lo + ' a ' + (lo + 4) + ' bpm';
+  if (k === 'cad') return lo + ' a ' + (lo + 4) + (m === 'Bike' ? ' rpm' : ' ppm');
+  if (k === 'pot') return lo + ' a ' + (lo + 14) + ' W';
+  if (k === 'vel') return lo + ' a ' + (lo + 2.9).toFixed(1).replace('.', ',') + ' km/h';
+  if (k === 'pace') return atlPace(lo) + ' a ' + atlPace(lo + 4) + (m === 'Natação' ? ' /100 m' : ' /km');
+  return String(lo);
+}
+function atlFaixasLeg(r) {
+  var nm = { fc: 'Frequência cardíaca', pace: r.m === 'Natação' ? 'Ritmo por 100 m' : 'Ritmo', cad: 'Cadência', pot: 'Potência', vel: 'Velocidade' };
+  var ord = r.m === 'Bike' ? ['fc', 'pot', 'vel', 'cad'] : ['fc', 'pace', 'cad'], h = '';
+  ord.forEach(function (k) {
+    var b = r.b && r.b[k]; if (!b || !b.f || !b.f.length || !b.t) return;
+    var ordf = b.f.slice().sort(function (x, y) { return y[1] - x[1]; });
+    h += '<div style="margin-top:8px"><div class="small"><b>' + nm[k] + '</b> <span class="muted">(' + atlHms(b.t) + ' com dado)</span></div>' + ordf.map(function (f) { return '<div class="row" style="justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:2px 0"><span class="small">' + atlFaixaRot(k, f[0], r.m) + '</span><span class="small">' + atlHms(f[1]) + ' · ' + Math.round(f[1] / b.t * 100) + '%</span></div>'; }).join('') + '</div>';
+  });
+  return h;
+}
+function atlProvasHist(d) {
+  var l = d.provasHist || [];
+  if (!l.length) return '';
+  var h = '<div class="eyebrow" style="margin-top:6px">Histórico de provas' + atlQ('prova') + '</div><div class="small muted">Todas as suas provas do TrainingPeaks em 2025 e 2026. Role a tabela para o lado para ver todas as colunas. Toque em uma prova para ver as faixas mais frequentes.' + atlQ('faixas') + '</div>';
+  var cab = [['Data', ''], ['Prova', 'prova'], ['Dist.', ''], ['Tempo', ''], ['Ritmo', 'ritmo'], ['IF', 'if'], ['EF', 'ef'], ['FC méd.', 'fc'], ['FC máx.', 'fc'], ['Cad. méd.', 'cad'], ['Cad. máx.', 'cad'], ['Desac.', 'desac'], ['Índ. var.', 'vi'], ['Ganho', 'elev'], ['Perda', 'elev'], ['Temp.', 'temp'], ['Comentário', '']];
+  var th = 'padding:5px 6px;border-top:1px solid var(--line);font-size:12px;white-space:nowrap;vertical-align:top', thc = th + ';color:var(--muted);text-align:left';
+  h += '<div class="card"><div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:1100px"><tr>' + cab.map(function (c) { return '<td style="' + thc + '"><b>' + c[0] + '</b>' + (c[1] ? atlQ(c[1]) : '') + '</td>'; }).join('') + '</tr>';
+  l.slice().sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); }).forEach(function (r) {
+    var km = r.m === 'Natação' ? Math.round(r.dist) + ' m' : atlN1(r.dist / 1000, 2) + ' km';
+    var multi = l.filter(function (z) { return z.d === r.d; }).length > 1;
+    var d2 = r.desac === null || r.desac === undefined ? '–' : atlN1(r.desac, 1) + '%';
+    var cel = [atlDtBr(r.d), '<b>' + esc(r.ev) + '</b>' + (multi ? '<span class="small muted" style="display:block">' + esc(r.m) + '</span>' : ''), km, atlHms(r.tempo), atlRitmoLeg(r), atlN1(r.if, 2), r.ef ? atlN1(r.ef, 2) : '–', r.hrAvg || '–', r.hrMax || '–', r.cadAvg || '–', r.cadMax || '–', d2, atlN1(r.vi, 2), r.gan !== null && r.gan !== undefined ? r.gan + ' m' : '–', r.perd !== null && r.perd !== undefined ? r.perd + ' m' : '–', r.temp !== null && r.temp !== undefined ? r.temp + '°' : '–', (r.com || []).map(function (c) { return '<div style="white-space:normal;min-width:220px;max-width:300px">' + esc(c) + '</div>'; }).join('') || '–'];
+    h += '<tr>' + cel.map(function (c) { return '<td style="' + th + '">' + c + '</td>'; }).join('') + '</tr>';
+  });
+  h += '</table></div><div class="small muted" style="margin-top:6px">Desacoplamento calculado sem os 5 minutos iniciais. Corrida: cadência em passos por minuto (ppm). Onde não há potenciômetro, a bike mostra só a velocidade.</div></div>';
+  var grupos = {};
+  l.forEach(function (r) { var k = r.d + '|' + r.ev; (grupos[k] = grupos[k] || []).push(r); });
+  Object.keys(grupos).sort().reverse().forEach(function (k) {
+    var g = grupos[k], e = g[0];
+    h += '<details class="card"><summary style="cursor:pointer;font-weight:600">' + atlDtBr(e.d) + ' · ' + esc(e.ev) + '</summary>' + g.map(function (r) { return '<div style="margin-top:10px"><div class="eyebrow">' + (g.length > 1 ? esc(r.m) + ' · ' : '') + (r.m === 'Natação' ? Math.round(r.dist) + ' m' : atlN1(r.dist / 1000, 2) + ' km') + ' em ' + atlHms(r.tempo) + '</div>' + atlFaixasLeg(r) + '</div>'; }).join('') + '</details>';
+  });
+  return h;
+}
+/* ---- Meu resumo ---- */
+function atlResumoTela(d) {
+  var r = d.resumo;
+  if (!r || !r.sem || !r.sem.length) return '<div class="card"><div class="muted small">O seu resumo das últimas semanas aparece aqui assim que o seu feedback for gerado.</div></div>';
+  var sm = r.sem, h = '<div class="small muted">As 4 últimas semanas, iguais ao resumo que o seu professor vê. A coluna "atual" é a semana em andamento.' + atlQ('resumo') + '</div>', tem = false;
+  [['run', 'Corrida'], ['bike', 'Bike'], ['swim', 'Natação']].forEach(function (k) { var g = ''; try { g = fbGrade(sm, k[0], k[1], r.lt && r.lt[k[0]]); } catch (e) { g = ''; } if (g) { h += g; tem = true; } });
+  try { var j = fbGradeJunto(sm); if (j) { h += '<div style="margin-top:10px"><div class="eyebrow">Distribuição de carga' + atlQ('dist') + '</div>' + j + '</div>'; tem = true; } } catch (e) {}
+  if (!tem) h += '<div class="card"><div class="muted small">Nenhum treino registrado nas últimas semanas.</div></div>';
+  return h;
+}
+/* ---- Feedback e dúvidas ---- */
+function atlFbTela(d) {
+  if (!d.feedbacks.length) return '<div class="card"><div class="muted small">Quando o seu professor liberar um feedback, ele aparece aqui.</div></div>';
+  return '<div class="small muted">' + 'Dúvidas sobre algum treino ou sobre o feedback? Escreva no campo no fim de cada semana.' + atlQ('feedback') + '</div>' + d.feedbacks.map(function (f, i) {
+    var th = (d.duvidas || []).filter(function (x) { return x.ini === f.ini && x.fim === f.fim; });
+    return '<div class="card"><div class="eyebrow">Semana ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + (f.msg ? '<div style="white-space:pre-wrap">' + esc(f.msg) + '</div>' : '') +
+      (f.detalhe ? '<details' + (!f.msg || i === 0 ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:var(--cyan)">Ver o feedback completo</summary><div style="margin-top:8px">' + fbTexto(f.detalhe) + '</div></details>' : '') +
+      '<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><label for="atlDv' + i + '">Dúvidas e comentários' + atlQ('feedback') + '</label>' +
+      th.map(function (x) { return '<div class="small" style="margin:6px 0;padding:6px 8px;border-left:3px solid var(--green);white-space:pre-wrap"><span class="muted">' + esc(x.quando) + '</span><br>' + esc(x.texto) + '</div>'; }).join('') +
+      '<textarea id="atlDv' + i + '" rows="3" maxlength="3000" placeholder="Escreva aqui as suas dúvidas ou responda ao que o professor perguntou."></textarea>' +
+      (AT.prev ? '<div class="small muted">Visão do atleta: o envio fica desativado.</div>' : '<button type="button" class="btn btn-sm btn-green" id="atlDvBt' + i + '" onclick="atlDuvidaEnvia(' + i + ')">Enviar ao professor</button>') + '</div></div>';
+  }).join('');
+}
+function atlDuvidaEnvia(i) {
+  var f = AT.d.feedbacks[i], t = $('atlDv' + i).value.trim();
+  if (t.length < 2) return aviso('Escreva a sua dúvida.');
+  $('atlDvBt' + i).disabled = true;
+  call('atlDuvida', { ini: f.ini, fim: f.fim, texto: t }).then(function (r) { AT.d.duvidas = r.duvidas; atlDesenha(); aviso('Enviado ao seu professor. Obrigado!'); }).catch(function (e) { if ($('atlDvBt' + i)) $('atlDvBt' + i).disabled = false; aviso(e.message); });
 }
 function atlDesenha() {
   var d = AT.d, be = d.bemestar || {}, trava = !!be.trava && !AT.prev;
-  var abas = [['ini', 'Início', 0], ['gr', 'Gráficos', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['lim', 'Limiares', 0], ['sau', 'Saúde', 0], ['be', 'Como me sinto', 0], ['pr', 'Provas', d.provas.length]];
+  var abas = [['ini', 'Início', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['res', 'Meu resumo', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['be', 'Como me sinto', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
   if (trava) AT.aba = 'be';
-  var h = atlHead() + '<div><div class="eyebrow">' + esc(d.modalidade || 'Atleta BLC') + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
-    (trava ? '<div class="err">Para continuar, responda o "Como me sinto" desta semana. Leva 1 minuto.</div>' : '<div class="row" style="gap:6px;flex-wrap:wrap">' + abas.map(function (a) { return '<button type="button" class="btn btn-sm' + (AT.aba === a[0] ? ' btn-green' : '') + '" onclick="atlAba(\'' + a[0] + '\')">' + a[1] + (a[2] ? ' (' + a[2] + ')' : '') + '</button>'; }).join('') + '</div>');
+  var h = atlHead() + '<div><div class="eyebrow">' + esc(atlModRot(d.modalidade, d.genero)) + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
+    (trava ? '<div class="err">Para continuar, responda o "Como me sinto" desta semana. Leva 1 minuto. O resto do app abre logo depois.</div>' : '<div class="row" style="gap:6px;flex-wrap:wrap">' + abas.map(function (a) { return '<button type="button" class="btn btn-sm' + (AT.aba === a[0] ? ' btn-green' : '') + '" onclick="atlAba(\'' + a[0] + '\')">' + a[1] + (a[2] ? ' (' + a[2] + ')' : '') + '</button>'; }).join('') + '</div>');
   var vazio = function (t) { return '<div class="card"><div class="muted small">' + t + '</div></div>'; };
   if (AT.aba === 'ini') {
     h += '<div class="eyebrow" style="margin-top:6px">Próximas provas · até 1 ano</div>' + (d.proximas && d.proximas.length ? d.proximas.map(function (p) {
@@ -5021,27 +5235,23 @@ function atlDesenha() {
     }).join('') : '<div class="card"><div class="muted small">Nenhuma prova cadastrada nos próximos 12 meses.</div></div>');
     var f0 = d.feedbacks[0];
     if (f0) h += '<div class="card"><div class="eyebrow">Último feedback · ' + fbFd(f0.ini) + ' a ' + fbFd(f0.fim) + '</div><div class="small" style="white-space:pre-wrap">' + esc(f0.msg.length > 320 ? f0.msg.slice(0, 320) + '…' : f0.msg) + '</div><button type="button" class="btn btn-sm" onclick="atlAba(\'fb\')">Ver feedback</button></div>';
-    var ks = Object.keys(d.ficha);
+    var ks = Object.keys(d.ficha || {});
     h += '<div class="card"><div class="eyebrow">Meus dados</div>' + (ks.length ? ks.map(function (k) { return '<div class="small"><span class="muted">' + esc(k) + ':</span> ' + esc(d.ficha[k]) + '</div>'; }).join('') : '<div class="muted small">Sem dados cadastrados.</div>') + '<div class="small muted">Algum dado errado? Fale com o seu professor.</div></div>';
-  } else if (AT.aba === 'fb') {
-    h += d.feedbacks.length ? d.feedbacks.map(function (f, i) {
-      return '<div class="card"><div class="eyebrow">Semana ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + (f.msg ? '<div style="white-space:pre-wrap">' + esc(f.msg) + '</div>' : '') +
-        (f.detalhe ? '<details' + (!f.msg ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:var(--cyan)">Ver o feedback completo</summary><div style="margin-top:8px">' + fbTexto(f.detalhe) + '</div></details>' : '') + '</div>';
-    }).join('') : vazio('Quando o seu professor liberar um feedback, ele aparece aqui.');
-  } else if (AT.aba === 'gr') {
-    h += atlGraficos(d);
-  } else if (AT.aba === 'lim') {
-    h += atlLimiares(d);
-  } else if (AT.aba === 'sau') {
-    h += atlSaude(d);
-  } else if (AT.aba === 'be') {
-    h += atlBemForm(be);
-  } else {
-    h += d.provas.length ? d.provas.map(function (p) { return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>' + esc(p.nome) + '</h3><span class="tag' + (p.futura ? ' g' : '') + '">' + (p.futura ? 'Vem aí' : 'Feita') + '</span></div><div class="small muted">' + esc(p.data) + (p.local ? ' · ' + esc(p.local) : '') + '</div>' + (p.resultado ? '<div class="small">' + esc(p.resultado) + '</div>' : '') + '</div>'; }).join('') : vazio('Nenhuma prova registrada para você ainda.');
+  } else if (AT.aba === 'fb') h += atlFbTela(d);
+  else if (AT.aba === 'res') h += atlResumoTela(d);
+  else if (AT.aba === 'sau') h += atlSaude(d);
+  else if (AT.aba === 'lim') h += atlLimiares(d);
+  else if (AT.aba === 'be') h += atlBemForm(be);
+  else if (AT.aba === 'duv') h += atlDuvPag();
+  else {
+    h += atlProvasHist(d);
+    h += '<div class="eyebrow" style="margin-top:10px">Minhas inscrições</div>' + (d.provas.length ? d.provas.map(function (p) { return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>' + esc(p.nome) + '</h3><span class="tag' + (p.futura ? ' g' : '') + '">' + (p.futura ? 'Vem aí' : 'Feita') + '</span></div><div class="small muted">' + esc(p.data) + (p.local ? ' · ' + esc(p.local) : '') + '</div>' + (p.resultado ? '<div class="small">' + esc(p.resultado) + '</div>' : '') + '</div>'; }).join('') : vazio('Nenhuma inscrição registrada para você ainda.'));
   }
   h += '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer>';
   app(h, true);
+  if (AT.aba === 'duv' && AT.duvId) { var e = $('duv-' + AT.duvId); if (e) { e.open = true; try { e.scrollIntoView({ block: 'start' }); } catch (x) {} } AT.duvId = null; }
 }
+
 /* head coach: ver como atleta */
 function atlVer() {
   S.aba2 = 'atv'; app(head(userBar()) + '<div class="spin">Carregando…</div>');
@@ -5083,6 +5293,12 @@ function atlFbBox() {
     if (!$('fbAtl')) return;
     $('fbAtl').innerHTML = !r.acesso ? '<div class="small muted">Este atleta ainda não tem acesso ao app do atleta.</div>'
       : '<div class="eyebrow">Visão do atleta' + (r.acessoAtivo ? '' : ' · acesso bloqueado') + '</div><div class="small muted">' + (r.acessoAtivo ? 'Este feedback aparece sozinho para o atleta no app, sem precisar liberar.' : 'O atleta não vê nada enquanto o acesso estiver bloqueado.') + '</div>';
+  }).catch(function () {});
+  call('atlDuvidasProf', { tp: D.a.tp }, true).then(function (r) {
+    var b = $('fbAtl'); if (!b || !r.duvidas || !r.duvidas.length) return;
+    var mia = r.duvidas.filter(function (x) { return x.ini === D.rsIni && x.fim === D.rsFim; }), outras = r.duvidas.filter(function (x) { return mia.indexOf(x) < 0; });
+    var it = function (x) { return '<div class="small" style="margin:6px 0;padding:6px 8px;border-left:3px solid var(--green);white-space:pre-wrap"><span class="muted">' + esc(x.quando) + (x.ini ? ' · semana ' + fbFd(x.ini) + ' a ' + fbFd(x.fim) : '') + '</span><br>' + esc(x.texto) + '</div>'; };
+    b.innerHTML += '<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><div class="eyebrow">O atleta escreveu</div>' + (mia.length ? mia.map(it).join('') : '<div class="small muted">Nada nesta semana.</div>') + (outras.length ? '<details><summary class="small" style="cursor:pointer;color:var(--cyan)">Outras semanas (' + outras.length + ')</summary>' + outras.map(it).join('') + '</details>' : '') + '</div>';
   }).catch(function () {});
 }
 
