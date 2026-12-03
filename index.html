@@ -2538,12 +2538,12 @@ function fbCorpo(a) {
     else h += '<div class="muted">Nenhuma prova cadastrada no TrainingPeaks.</div>';
     h += fbTit('O que o atleta comentou', cv);
     if (a.sem && a.sem.length > 1) {
-      var comW = function (w) { return w.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:' + FB_COM + ';border-left:3px solid ' + FB_COM + ';background:rgba(255,138,216,.10);padding:4px 10px;margin-top:3px">' + esc(x[3]) + '</div></div>'; }).join(''); };
+      var comW = function (w) { return w.c.map(function (x) { return '<div style="margin-top:8px"><div style="font-weight:600"><span style="color:var(--cyan)">' + fbDm(x[0]).slice(0, 5) + '</span> · <span style="color:#fff">' + esc(x[1]) + '</span></div><div style="color:var(--green);margin-top:3px">“' + esc(x[3]) + '”</div></div>'; }).join(''); };
       var ult = a.sem[a.sem.length - 1];
       h += ult.c.length ? comW(ult) : '<div class="muted">Sem comentários na semana atual.</div>';
       for (var wi = a.sem.length - 2; wi >= 0; wi--) { var w2 = a.sem[wi]; if (w2.c.length) h += '<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--cyan)">Semana de ' + fbDm(w2.ini).slice(0, 5) + ' · ' + w2.c.length + ' comentário(s)</summary>' + comW(w2) + '</details>'; }
     }
-    else if (a.c.length) h += a.c.map(function (x) { return '<div style="margin-top:8px"><div style="color:' + cv + ';font-weight:600">' + fbDm(x[0]).slice(0, 5) + ' · ' + esc(x[1]) + '</div><div style="color:' + FB_COM + ';border-left:3px solid ' + FB_COM + ';background:rgba(255,138,216,.10);padding:4px 10px;margin-top:3px">' + esc(x[3]) + '</div></div>'; }).join('');
+    else if (a.c.length) h += a.c.map(function (x) { return '<div style="margin-top:8px"><div style="font-weight:600"><span style="color:var(--cyan)">' + fbDm(x[0]).slice(0, 5) + '</span> · <span style="color:#fff">' + esc(x[1]) + '</span></div><div style="color:var(--green);margin-top:3px">“' + esc(x[3]) + '”</div></div>'; }).join('');
     else h += '<div class="muted">Sem comentários nos treinos.</div>';
     var ins = fbInsight(a);
     if (ins.length) h += fbTit('Resumo e insight', cg) + ins.map(function (x) { return '<div style="padding:3px 0;color:var(--text)">• ' + esc(x) + '</div>'; }).join('');
@@ -2670,8 +2670,10 @@ function fbRender(LN) {
     if (/^\s+\+\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:var(--green)">✓ ' + esc(ln.replace(/^\s+\+\s/, '')) + '</div>'); return; }
     if (/^\s+-\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:#ffb020">→ ' + esc(ln.replace(/^\s+-\s/, '')) + '</div>'); return; }
     if (/^O QUE /.test(sec) && /^[•-]\s/.test(ln)) {
-      var q = esc(ln.slice(1).trim()).replace(/^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})/, '<b style="color:var(--cyan)">$1</b>');
-      out.push('<div style="margin:6px 0;padding:6px 10px;border-left:3px solid ' + FB_COM + ';background:rgba(255,138,216,.10);color:' + FB_COM + '">• ' + q + '</div>'); return;
+      var tx = ln.slice(1).trim(), md = /^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2}),?\s*(.*?):\s*(["“].*)$/.exec(tx);
+      if (md) out.push('<div style="margin:6px 0;line-height:1.5">• <b style="color:var(--cyan)">' + esc(md[1]) + '</b>, <span style="color:#fff">' + esc(md[2]) + ':</span> <span style="color:var(--green)">' + esc(md[3]) + '</span></div>');
+      else out.push('<div style="margin:6px 0;color:#fff">• ' + esc(tx).replace(/^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})/, '<b style="color:var(--cyan)">$1</b>') + '</div>');
+      return;
     }
     if (/^[•-]\s/.test(ln)) {
       var b = esc(ln.slice(1).trim()).replace(/^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})/, '<b style="color:var(--cyan)">$1</b>');
