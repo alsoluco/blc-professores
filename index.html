@@ -2602,11 +2602,57 @@ function fbAtleta(gi, ai) {
     .catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="fbDesenha()">Voltar</button>'); });
 }
 var FB_COM = '#ff8ad8';
-function fbTexto(t) {
+/* Resumo da semana (descritivo): sobe para logo abaixo do título e sai do meio do texto */
+function fbMin(x) { var m = /^(\d+)h(\d*)$/.exec(x); if (m) return (+m[1]) * 60 + (+(m[2] || 0)); m = /^(\d+)min$/.exec(x); return m ? +m[1] : 0; }
+function fbHrs(min) { var h = Math.floor(min / 60), m = Math.round(min % 60); return h ? h + 'h' + (m < 10 ? '0' : '') + m : m + 'min'; }
+function fbPerfilDe(g) { g = String(g || ''); return /exp/i.test(g) ? 'Expert' : /race/i.test(g) ? 'Race' : /f[ãa]|fun/i.test(g) ? 'Fã' : ''; }
+function fbReord(t, perfil) {
+  var L = String(t == null ? '' : t).split('\n'), head = [], i = 0;
+  if (L.length && /^SEMANA /.test(L[0])) { head.push(L[0]); i = 1; }
+  while (i < L.length && i < 3 && /^\(.*\)$/.test(L[i])) { head.push(L[i]); i++; }
+  var sec = {}, ord = [], cur = '', rest = [], cola = [];
+  for (; i < L.length; i++) {
+    var ln = L[i];
+    if (ln.length > 3 && ln === ln.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(ln) && !/^[•\s+\-]/.test(ln)) { cur = ln; sec[cur] = []; ord.push(cur); continue; }
+    if (/^Obs\.:/.test(ln)) { cola.push(ln); continue; }
+    if (cur) sec[cur].push(ln); else rest.push(ln);
+  }
+  var kRes = ord.filter(function (k) { return k.indexOf('RESUMO') === 0; })[0];
+  var pega = function (pre) { var k = ord.filter(function (x) { return x.indexOf(pre) === 0; })[0]; return k ? sec[k].map(function (x) { return x.replace(/^[•\-+]\s*/, '').trim(); }).filter(Boolean) : []; };
+  var corta = function (x) { x = x.replace(/\s+/g, ' '); return x.length > 170 ? x.slice(0, 167).replace(/\s\S*$/, '') + '…' : x; };
+  var feitoT = 0, prevT = 0, mods = [];
+  if (kRes) sec[kRes].forEach(function (ln) { var re = /(corrida|bike|nata[cç][ãa]o)\s+(\d+h\d*|\d+min)\s+para\s+(\d+h\d*|\d+min)/gi, m; while ((m = re.exec(ln))) { var a = fbMin(m[2]), b = fbMin(m[3]); mods.push([m[1].toLowerCase(), a, b]); feitoT += a; prevT += b; } });
+  var agg = {}; mods.forEach(function (m) { var k = m[0]; (agg[k] = agg[k] || [0, 0]); agg[k][0] += m[1]; agg[k][1] += m[2]; });
+  var pct = prevT ? Math.round(feitoT / prevT * 100) : null, res = ['RESUMO DA SEMANA'];
+  if (pct !== null) {
+    var av = pct >= 110 ? 'acima do previsto' : pct >= 95 ? 'muito boa, dentro do esperado' : pct >= 85 ? 'boa, perto do esperado' : pct >= 70 ? 'parcial, abaixo do esperado' : 'bem abaixo do esperado';
+    res.push('• Execução ' + av + ': ' + pct + '% do volume da planilha (' + fbHrs(feitoT) + ' feitas de ' + fbHrs(prevT) + ' previstas).');
+    var pm = Object.keys(agg).filter(function (k) { return agg[k][1] > 0; }).map(function (k) { return k + ' ' + Math.round(agg[k][0] / agg[k][1] * 100) + '%'; });
+    if (pm.length > 1) res.push('• Por modalidade: ' + pm.join(', ') + '.');
+  } else res.push('• Não consegui calcular o percentual do volume da planilha nesta semana.');
+  var bom = pega('PONTOS POSITIVOS').slice(0, 2), mau = pega('PONTOS DE').slice(0, 2), aj = pega('SUGEST').slice(0, 2);
+  res.push('• O que foi bom: ' + (bom.length ? bom.map(corta).join(' ') : 'sem destaque especial nesta semana.'));
+  res.push('• O que ficou ruim: ' + (mau.length ? mau.map(corta).join(' ') : 'nada relevante.'));
+  if (aj.length) res.push('• O que ajustar: ' + aj.map(corta).join(' '));
+  res.push('• Quanto mais você se comunica sobre o treino e conta como foi a sua percepção de esforço, melhor sai a leitura do treino.');
+  var alto = pct === null || pct >= 85;
+  if (perfil === 'Expert') res.push('• Recomendação: ' + (alto ? 'você está no caminho da performance. Mantenha a régua alta nos treinos-chave e cuide da recuperação para chegar forte nos próximos blocos.' : 'para quem busca performance, cada treino perdido pesa. Priorize os treinos-chave da semana e fale comigo cedo quando algo atrapalhar.'));
+  else if (perfil === 'Fã') res.push('• Recomendação: ' + (alto ? 'que semana boa! Aproveite o embalo, curta o processo e siga com constância.' : 'sem pressão: o importante é manter o hábito. Cada treino feito conta, e juntos a gente ajusta o que ficou para trás.'));
+  else if (perfil === 'Race') res.push('• Recomendação: ' + (alto ? 'boa semana. Mantenha a constância e capriche nos treinos-chave, sem perder o prazer de treinar.' : 'procure encaixar os treinos principais e, quando a rotina apertar, me avise para a gente adaptar a semana.'));
+  var resto = rest.slice();
+  ord.forEach(function (k) { if (k !== kRes) { resto.push(k); sec[k].forEach(function (x) { resto.push(x); }); } });
+  cola.forEach(function (x) { resto.push(x); });
+  return { head: head, res: res, rest: resto };
+}
+function fbTexto(t, perfil, modo) {
+  var R = fbReord(t, perfil), L = modo === 'topo' ? R.res : modo === 'resto' ? R.rest : R.head.concat(R.res, R.rest);
+  return fbRender(L);
+}
+function fbRender(LN) {
   var D = /^[•-]\s*((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2}),?\s*(.*?\((?:corrida|bike|natação)\))(.*)$/, dia = /^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2})(,?\s)/;
   var cor = { 'O QUE': 'var(--cyan)', 'RESUMO': 'var(--green)', 'TREINO A': 'var(--cyan)', 'TREINOS QUE': '#ffb020', 'TREINOS FEITOS': 'var(--cyan)', 'PONTOS POSITIVOS': 'var(--green)', 'PONTOS DE': '#ffb020', 'SUGEST': 'var(--cyan)' };
   var out = [], sec = '';
-  String(t == null ? '' : t).split('\n').forEach(function (ln, i) {
+  LN.forEach(function (ln, i) {
     var e = esc(ln), m;
     if (i === 0 && /^SEMANA /.test(ln)) { out.push('<div style="font-weight:700;font-size:15px;color:var(--fg);margin-bottom:2px">' + e + '</div>'); return; }
     if (/^\(.*\)$/.test(ln) && i < 3) { out.push('<div class="small muted">' + e + '</div>'); return; }
@@ -2719,7 +2765,7 @@ function fbDet() {
   if (!f) h += '<div class="card"><div class="muted small">Nenhum feedback pronto ainda para este atleta.</div></div>';
   else {
     if (r.feedbacks.length > 1) h += '<div class="row" style="gap:6px;flex-wrap:wrap">' + r.feedbacks.map(function (x, k) { return '<button type="button" class="btn btn-sm' + (k === D.i ? ' btn-green' : ' btn-line') + '" onclick="fbSel(' + k + ')">' + fbFd(x.ini) + '–' + fbFd(x.fim) + '</button>'; }).join('') + '</div>';
-    h += '<div class="card"><div class="eyebrow">Feedback · ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + fbTexto(f.texto) + '<div class="small muted" style="margin-top:8px">Gerado em ' + esc(f.gerado) + (f.obs ? ' · ' + esc(f.obs) : '') + '</div></div>' +
+    h += '<div class="card"><div class="eyebrow">Feedback · ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + fbTexto(f.texto, fbPerfilDe(D.g)) + '<div class="small muted" style="margin-top:8px">Gerado em ' + esc(f.gerado) + (f.obs ? ' · ' + esc(f.obs) : '') + '</div></div>' +
       '<div class="card"><div class="eyebrow">Mensagem para o atleta (pode editar)</div><textarea id="fbz" style="min-height:180px">' + esc(f.zap) + '</textarea>' +
       (cvFone(r.telefone) ? '<div class="small muted" style="margin-top:6px">WhatsApp: +' + cvFone(r.telefone) + '</div>' : '<div class="small" style="margin-top:6px;color:var(--red,#d92b2b)">Sem telefone na ficha deste atleta.</div>') +
       fbDadosBox(D) + '<div style="margin-top:10px"><button type="button" class="btn btn-green" onclick="fbZap()">Enviar pelo WhatsApp</button> <button type="button" class="btn" onclick="fbGuarda()">Salvar sem enviar</button></div><div id="fbAtl" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"></div></div>';
@@ -5268,11 +5314,11 @@ function atlFbTela(d) {
   if (!d.feedbacks.length) return '<div class="card"><div class="muted small">Quando o seu professor liberar um feedback, ele aparece aqui.</div></div>';
   return '<div class="small muted">' + 'Dúvidas sobre algum treino ou sobre o feedback? Escreva no campo no fim de cada semana.' + atlQ('feedback') + '</div>' + d.feedbacks.map(function (f, i) {
     var th = (d.duvidas || []).filter(function (x) { return x.ini === f.ini && x.fim === f.fim; });
-    return '<div class="card"><div class="eyebrow">Semana ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + (f.msg ? '<div style="white-space:pre-wrap">' + esc(f.msg) + '</div>' : '') +
-      (f.detalhe ? '<details' + (!f.msg || i === 0 ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:var(--cyan)">Ver o feedback completo</summary><div style="margin-top:8px">' + fbTexto(f.detalhe) + '</div></details>' : '') +
+    return '<div class="card"><div class="eyebrow">Semana ' + fbFd(f.ini) + ' a ' + fbFd(f.fim) + '</div>' + (f.detalhe ? '<div style="margin-bottom:10px">' + fbTexto(f.detalhe, d.perfil, 'topo') + '</div>' : '') + (f.msg ? '<div style="white-space:pre-wrap">' + esc(f.msg) + '</div>' : '') +
+      (f.detalhe ? '<details' + (!f.msg || i === 0 ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:var(--cyan)">Ver o feedback completo</summary><div style="margin-top:8px">' + fbTexto(f.detalhe, d.perfil, 'resto') + '</div></details>' : '') +
       '<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><label for="atlDv' + i + '">Dúvidas e comentários' + atlQ('feedback') + '</label>' +
       th.map(function (x) { return '<div class="small" style="margin:6px 0;padding:6px 8px;border-left:3px solid var(--green);white-space:pre-wrap"><span class="muted">' + esc(x.quando) + '</span><br>' + esc(x.texto) + '</div>'; }).join('') +
-      '<textarea id="atlDv' + i + '" rows="3" maxlength="3000" placeholder="Escreva aqui as suas dúvidas ou responda ao que o professor perguntou."></textarea>' +
+      '<textarea id="atlDv' + i + '" rows="3" maxlength="3000" placeholder="Escreva aqui as suas dúvidas ou responda ao que o professor perguntou. Depois, toque em Enviar ao professor para salvar e mandar."></textarea>' +
       (AT.prev ? '<div class="small muted">Visão do atleta: o envio fica desativado.</div>' : '<button type="button" class="btn btn-sm btn-green" id="atlDvBt' + i + '" onclick="atlDuvidaEnvia(' + i + ')">Enviar ao professor</button>') + '</div></div>';
   }).join('');
 }
