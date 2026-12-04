@@ -3380,16 +3380,15 @@ function grDesenha() {
     '<div class="pa-hint">Atletas que treinam na Lagoa e têm o mesmo treino marcado para o dia. O ritmo é a média dos treinos leves dos últimos 21 dias (TrainingPeaks). Cada grupo tem no máximo 30 s/km de diferença. Quem destoa aparece à parte.</div>' +
     '<div class="pa-mode" id="grTabs"></div><div id="grBox" style="display:flex;flex-direction:column;gap:14px"></div></div>');
   var tb = $('grTabs');
-  [['trn', 'Por treino do dia'], ['rit', 'Por ritmo do bloco'], ['lim', 'Por limiar (Lagoa)']].forEach(function (x) { var b = paEl('button', (GR.tab || 'trn') === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.onclick = function () { GR.tab = x[0]; grDesenha(); }; tb.appendChild(b); });
+  [['trn', 'Por treino do dia'], ['lim', 'Por limiar (Lagoa)']].forEach(function (x) { var b = paEl('button', (GR.tab || 'trn') === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.onclick = function () { GR.tab = x[0]; grDesenha(); }; tb.appendChild(b); });
   var box = $('grBox');
   if (GR.tab === 'lim') { grLimiar(box); return; }
   if (!GR.dias.length) { box.appendChild(paEl('div', 'pa-panel pa-hint', 'Ainda não há grupos montados para os próximos dias.')); return; }
   var com = {}; GR.dias.forEach(function (d) { com[d.dia] = d; });
   if (!GR.sel || !com[GR.sel]) GR.sel = GR.dias[0].dia;
-  if (!GR.mes || GR.mes.length !== 7) GR.mes = GR.sel.slice(0, 7);
-  grCal(box, com);
-  var dsel = com[GR.sel];
-  if (GR.tab === 'rit') grRitmoBloco(box, dsel); else box.appendChild(grDiaSec(dsel));
+  GR.tab = 'trn';
+  grSel(box);
+  box.appendChild(grDiaSec(com[GR.sel]));
 }
 function grDiaSec(d) {
   var sec = paEl('div'); sec.style.cssText = 'display:flex;flex-direction:column;gap:10px';
@@ -3425,6 +3424,14 @@ function grDiaSec(d) {
   return sec;
 }
 var GR_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function grSel(box) {
+  var w = paEl('div'); w.style.cssText = 'display:flex;align-items:center;gap:8px';
+  w.appendChild(paEl('label', 'small muted', 'Dia'));
+  var sl = document.createElement('select'); sl.style.cssText = 'max-width:220px;padding:6px 8px';
+  GR.dias.forEach(function (d) { var o = document.createElement('option'); o.value = d.dia; o.textContent = grDiaNome(d.dia); if (d.dia === GR.sel) o.selected = true; sl.appendChild(o); });
+  sl.onchange = function () { GR.sel = sl.value; grDesenha(); };
+  w.appendChild(sl); box.appendChild(w);
+}
 function grCal(box, com) {
   var ano = +GR.mes.slice(0, 4), mes = +GR.mes.slice(5) - 1, wrap = paEl('div', 'pa-panel'); wrap.style.cssText = 'max-width:420px';
   var top = paEl('div'); top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px';
@@ -5183,20 +5190,24 @@ function atlSaude(d) {
 }
 
 /* ---- Como me sinto ---- */
-var ATL_BE = { e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '', sel: null };
+var ATL_CICLO = ['Menstruação', 'Fase folicular', 'Ovulação', 'Fase lútea', 'Sem ciclo ou anticoncepcional contínuo', 'Prefiro não informar', 'Não se aplica'];
+var ATL_BE = { ciclo: '', e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '', sel: null };
 var ATL_DOE = ['Febre', 'Gripe ou resfriado', 'Garganta', 'Problema de estômago', 'Tontura', 'Falta de ar'];
-function atlBeZera() { ATL_BE = { e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '', sel: null }; }
+function atlBeZera() { ATL_BE = { ciclo: '', e: 0, c: 0, s: 0, m: 0, x: 0, dor: {}, semDor: false, doe: {}, hi: '', al: '', sel: null }; }
 function atlFaixaCor(n) { return n >= 4 ? ATL_COR.bom : (n >= 3 ? ATL_COR.med : ATL_COR.ruim); }
 function atlFaixaTxt(n) { return n >= 4 ? 'Bom' : (n >= 3 ? 'Médio' : 'Ruim'); }
-var ATL_CORPO_F = [['Pescoço', 100, 36], ['Ombro direito', 70, 50], ['Ombro esquerdo', 130, 50], ['Peito', 100, 62], ['Braço direito', 58, 76], ['Braço esquerdo', 142, 76], ['Abdômen', 100, 90], ['Quadril direito', 84, 108], ['Quadril esquerdo', 116, 108], ['Coxa direita', 82, 134], ['Coxa esquerda', 118, 134], ['Joelho direito', 83, 158], ['Joelho esquerdo', 117, 158], ['Canela direita', 83, 182], ['Canela esquerda', 117, 182], ['Pé direito', 83, 208], ['Pé esquerdo', 117, 208]];
-var ATL_CORPO_C = [['Costas (parte alta)', 100, 58], ['Lombar', 100, 92], ['Glúteo direito', 118, 112], ['Glúteo esquerdo', 82, 112], ['Posterior da coxa direita', 118, 136], ['Posterior da coxa esquerda', 82, 136], ['Panturrilha direita', 117, 174], ['Panturrilha esquerda', 83, 174], ['Tendão de Aquiles direito', 117, 198], ['Tendão de Aquiles esquerdo', 83, 198]];
+var ATL_CORPO_F = [['Pescoço', 100, 36, 'C'], ['Ombro direito', 70, 50, 'L'], ['Ombro esquerdo', 130, 50, 'R'], ['Peito', 100, 62, 'C'], ['Cotovelo direito', 64, 71, 'L'], ['Cotovelo esquerdo', 136, 71, 'R'], ['Punho direito', 57, 88, 'L'], ['Punho esquerdo', 143, 88, 'R'], ['Abdômen', 100, 100, 'C'], ['Quadril direito', 84, 110, 'L'], ['Quadril esquerdo', 116, 110, 'R'], ['Abdutor direito', 76, 126, 'L'], ['Abdutor esquerdo', 124, 126, 'R'], ['Quadríceps direito', 85, 140, 'L'], ['Quadríceps esquerdo', 115, 140, 'R'], ['Adutor direito', 93, 154, 'L'], ['Adutor esquerdo', 107, 154, 'R'], ['Joelho direito', 84, 167, 'L'], ['Joelho esquerdo', 116, 167, 'R'], ['Fibular direita (lateral)', 77, 180, 'L'], ['Fibular esquerda (lateral)', 123, 180, 'R'], ['Tibial direita (medial)', 91, 193, 'L'], ['Tibial esquerda (medial)', 109, 193, 'R'], ['Pé direito', 83, 206, 'L'], ['Pé esquerdo', 117, 206, 'R']];
+var ATL_CORPO_C = [['Pescoço', 100, 36, 'C'], ['Ombro direito', 130, 50, 'R'], ['Ombro esquerdo', 70, 50, 'L'], ['Torácica alta', 100, 61, 'C'], ['Cotovelo direito', 136, 71, 'R'], ['Cotovelo esquerdo', 64, 71, 'L'], ['Torácica baixa', 100, 81, 'C'], ['Punho direito', 143, 90, 'R'], ['Punho esquerdo', 57, 90, 'L'], ['Lombar', 100, 101, 'C'], ['Quadril direito', 122, 110, 'R'], ['Quadril esquerdo', 78, 110, 'L'], ['Glúteo direito', 110, 122, 'R'], ['Glúteo esquerdo', 90, 122, 'L'], ['Posterior direito', 116, 138, 'R'], ['Posterior esquerdo', 84, 138, 'L'], ['Atrás do joelho direito', 116, 156, 'R'], ['Atrás do joelho esquerdo', 84, 156, 'L'], ['Panturrilha direita', 117, 172, 'R'], ['Panturrilha esquerda', 83, 172, 'L'], ['Sóleo direito', 117, 187, 'R'], ['Sóleo esquerdo', 83, 187, 'L'], ['Calcanhar direito', 117, 203, 'R'], ['Calcanhar esquerdo', 83, 203, 'L']];
+function atlRotCorpo(n) { return n.replace(/ direit[oa]/, ' D').replace(/ esquerd[oa]/, ' E'); }
 function atlCorpoSvg(titulo, pts, costas) {
-  var cc = 'var(--line)', s = '<svg viewBox="36 0 128 222" width="100%" style="max-width:200px;display:block;margin:0 auto" role="img" aria-label="' + esc(titulo) + '">';
-  s += '<g fill="none" stroke="' + cc + '" stroke-width="15" stroke-linecap="round" opacity=".9"><line x1="100" y1="44" x2="100" y2="100"/><line x1="76" y1="50" x2="124" y2="50"/><line x1="70" y1="52" x2="58" y2="88"/><line x1="130" y1="52" x2="142" y2="88"/><line x1="86" y1="104" x2="84" y2="205"/><line x1="114" y1="104" x2="116" y2="205"/></g><circle cx="100" cy="20" r="13" fill="' + cc + '"/>';
-  s += '<text x="100" y="219" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">' + (costas ? 'costas' : 'frente') + '</text>';
+  var cc = 'var(--line)', K = 1.3, s = '<svg viewBox="-12 0 224 ' + Math.round(232 * K) + '" width="100%" style="max-width:380px;display:block;margin:0 auto" role="img" aria-label="' + esc(titulo) + '">';
+  s += '<g transform="scale(1,' + K + ')" fill="none" stroke="' + cc + '" stroke-width="15" stroke-linecap="round" opacity=".9"><line x1="100" y1="44" x2="100" y2="100"/><line x1="76" y1="50" x2="124" y2="50"/><line x1="70" y1="52" x2="58" y2="88"/><line x1="130" y1="52" x2="142" y2="88"/><line x1="86" y1="104" x2="84" y2="205"/><line x1="114" y1="104" x2="116" y2="205"/></g><circle cx="100" cy="' + (20 * K) + '" r="13" fill="' + cc + '"/>';
+  s += '<text x="100" y="' + (226 * K) + '" font-size="10" text-anchor="middle" fill="currentColor" opacity=".7">' + (costas ? 'costas' : 'frente') + '</text>';
   pts.forEach(function (p) {
-    var v = ATL_BE.dor[p[0]], sel = ATL_BE.sel === p[0];
-    s += '<g onclick="atlDorSel(\'' + p[0].replace(/'/g, '') + '\')" style="cursor:pointer"><circle cx="' + p[1] + '" cy="' + p[2] + '" r="' + (v ? 9 : 7) + '" fill="' + (v ? atlFaixaCor(v) : 'transparent') + '" stroke="' + (sel ? 'var(--cyan)' : (v ? atlFaixaCor(v) : 'currentColor')) + '" stroke-width="' + (sel ? 3 : 1.5) + '" opacity="' + (v || sel ? 1 : .55) + '"/>' + (v ? '<text x="' + p[1] + '" y="' + (p[2] + 3.5) + '" font-size="10" font-weight="700" text-anchor="middle" fill="#000">' + v + '</text>' : '') + '<circle cx="' + p[1] + '" cy="' + p[2] + '" r="14" fill="transparent"/></g>';
+    var v = ATL_BE.dor[p[0]], sel = ATL_BE.sel === p[0], x = p[1], y = p[2] * K, lado = p[3];
+    var tx = lado === 'L' ? x - 9 : x + 9, anc = lado === 'L' ? 'end' : 'start';
+    s += '<g onclick="atlDorSel(\'' + p[0].replace(/'/g, '') + '\')" style="cursor:pointer"><circle cx="' + x + '" cy="' + y.toFixed(1) + '" r="' + (v ? 7 : 5.5) + '" fill="' + (v ? atlFaixaCor(v) : 'transparent') + '" stroke="' + (sel ? 'var(--cyan)' : (v ? atlFaixaCor(v) : 'currentColor')) + '" stroke-width="' + (sel ? 2.5 : 1.3) + '" opacity="' + (v || sel ? 1 : .6) + '"/>' + (v ? '<text x="' + x + '" y="' + (y + 3).toFixed(1) + '" font-size="8" font-weight="700" text-anchor="middle" fill="#000">' + v + '</text>' : '') +
+      '<text x="' + tx + '" y="' + (y + 2.8).toFixed(1) + '" font-size="7.5" text-anchor="' + anc + '" fill="' + (sel ? 'var(--cyan)' : 'currentColor') + '" font-weight="' + (sel || v ? 700 : 400) + '" opacity="' + (v || sel ? 1 : .85) + '">' + esc(atlRotCorpo(p[0])) + '</text><circle cx="' + x + '" cy="' + y.toFixed(1) + '" r="9" fill="transparent"/></g>';
   });
   return s + '</svg>';
 }
@@ -5240,11 +5251,12 @@ function atlBemForm(be) {
   h += '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><span class="tag" style="border-color:' + ATL_COR.bom + ';color:' + ATL_COR.bom + '">4 a 5 · bom</span><span class="tag" style="border-color:' + ATL_COR.med + ';color:' + ATL_COR.med + '">3 · médio</span><span class="tag" style="border-color:' + ATL_COR.ruim + ';color:' + ATL_COR.ruim + '">1 a 2 · ruim</span></div>';
   h += atlNota('e', 'Energia', '1 = sem energia, 5 = cheio de energia') + atlNota('c', 'Pernas', '1 = muito pesadas, 5 = leves') + atlNota('s', 'Sono', '1 = dormi muito mal, 5 = dormi muito bem') + atlNota('m', 'Motivação', '1 = sem vontade, 5 = muito motivado') + atlNota('x', 'Estresse', '1 = muito estressado, 5 = tranquilo');
   h += '<div style="margin-top:14px"><label>Dor' + atlQ('dor') + '</label><div class="small muted">Toque no ponto do corpo onde sente dor e dê a nota: 5 = quase nenhuma dor, 1 = dor muito forte.</div><div class="row" style="gap:6px;margin:6px 0"><button type="button" class="btn btn-sm' + (B.semDor ? ' btn-green' : '') + '" onclick="ATL_BE.semDor=!ATL_BE.semDor;if(ATL_BE.semDor){ATL_BE.dor={};ATL_BE.sel=null}atlBeRedes()">Sem dor</button></div>';
-  h += '<div class="row" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0">' + atlCorpoSvg('Corpo, frente', ATL_CORPO_F, false) + '</div><div style="flex:1;min-width:0">' + atlCorpoSvg('Corpo, costas', ATL_CORPO_C, true) + '</div></div>';
+  h += '<div class="small muted" style="margin-bottom:4px">D = direito, E = esquerdo (do seu lado).</div><div style="display:flex;flex-direction:column;gap:10px">' + atlCorpoSvg('Corpo, frente', ATL_CORPO_F, false) + atlCorpoSvg('Corpo, costas', ATL_CORPO_C, true) + '</div>';
   if (B.sel) h += '<div class="card" style="margin-top:8px"><div><b>' + esc(B.sel) + '</b>: qual a nota?</div><div class="small muted">5 = quase nenhuma dor · 1 = dor muito forte</div><div class="row" style="gap:6px;margin-top:6px">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="btn btn-sm" style="min-width:42px;border-color:' + atlFaixaCor(n) + '" onclick="atlDorNota(' + n + ')">' + n + '</button>'; }).join('') + '<button type="button" class="btn btn-sm btn-line" onclick="atlDorNota(0)">Tirar</button></div></div>';
   var ks = Object.keys(B.dor); if (ks.length) h += '<div class="small" style="margin-top:8px">' + ks.map(function (k) { return '<span style="color:' + atlFaixaCor(B.dor[k]) + '"><b>' + esc(k) + ': ' + B.dor[k] + '</b></span>'; }).join(' · ') + '</div>';
   h += '</div>';
   h += '<div style="margin-top:12px"><label>Doença ou sintomas</label><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + ATL_DOE.map(function (r) { return '<button type="button" class="btn btn-sm' + (B.doe[r] ? ' btn-green' : '') + '" onclick="ATL_BE.doe[\'' + r + '\']=!ATL_BE.doe[\'' + r + '\'];atlBeRedes()">' + r + '</button>'; }).join('') + '</div><div class="small muted">Se não marcar nada, entendemos que está tudo bem.</div></div>';
+  h += '<div style="margin-top:12px"><label>Fase do ciclo menstrual <span class="muted small">(opcional, só o seu professor vê)</span></label><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + ATL_CICLO.map(function (v, i) { return '<button type="button" class="btn btn-sm' + (B.ciclo === v ? ' btn-green' : '') + '" onclick="ATL_BE.ciclo=ATL_BE.ciclo===ATL_CICLO[' + i + ']?\'\':ATL_CICLO[' + i + '];atlBeRedes()">' + v + '</button>'; }).join('') + '</div></div>';
   ['hi', 'al'].forEach(function (k) { h += '<div style="margin-top:12px"><label>' + (k === 'hi' ? 'Hidratação' : 'Alimentação') + ' <span class="muted small">(opcional)</span></label><div class="row" style="gap:6px;margin-top:4px">' + ['boa', 'média', 'ruim'].map(function (v) { return '<button type="button" class="btn btn-sm' + (B[k] === v ? ' btn-green' : '') + '" onclick="ATL_BE.' + k + '=\'' + v + '\';atlBeRedes()">' + v + '</button>'; }).join('') + '</div></div>'; });
   h += '<div style="margin-top:12px"><label for="atlPeso">Peso (kg)' + atlQ('peso') + '</label><input id="atlPeso" type="text" inputmode="decimal" placeholder="' + (be.ultimoPeso ? 'Semana passada: ' + String(be.ultimoPeso).replace('.', ',') : 'Ex.: 62,5') + '" style="max-width:240px"></div>';
   h += '<div style="margin-top:12px"><label for="atlTx">Quer contar mais alguma coisa? <span class="muted small">(opcional)</span></label><textarea id="atlTx" rows="3" maxlength="3000"></textarea></div>';
@@ -5263,7 +5275,7 @@ function atlBeEnvia() {
   if (!B.semDor && !Object.keys(B.dor).length) return aviso('Marque "Sem dor" ou toque no corpo onde sente dor.');
   if (!String(pe).trim()) return aviso('Informe o seu peso em kg.');
   $('atlBeBt').disabled = true;
-  call('atlBemEstar', { energia: B.e, cansaco: B.c, sono: B.s, motivacao: B.m, estresse: B.x, dor: B.dor, semDor: B.semDor, doenca: Object.keys(B.doe).filter(function (k) { return B.doe[k]; }), hidratacao: B.hi, alimentacao: B.al, peso: pe, texto: tx }).then(function (r) {
+  call('atlBemEstar', { energia: B.e, cansaco: B.c, sono: B.s, motivacao: B.m, estresse: B.x, dor: B.dor, semDor: B.semDor, doenca: Object.keys(B.doe).filter(function (k) { return B.doe[k]; }), hidratacao: B.hi, alimentacao: B.al, ciclo: B.ciclo, peso: pe, texto: tx }).then(function (r) {
     atlBeZera(); AT.aba = 'ini';
     return aviso((r.urgente ? 'Enviado. Como você marcou dor forte ou sintoma, procure o seu professor e, se piorar, um médico.' : 'Enviado. Obrigado!') + (r.nota ? ' Sua nota da semana: ' + String(r.nota).replace('.', ',') + ' (' + atlFaixaTxt(r.nota) + ').' : ''));
   }).then(atlTela).catch(function (e) { if ($('atlBeBt')) $('atlBeBt').disabled = false; aviso(e.message); });
@@ -5482,10 +5494,32 @@ function atlPhCorpo(d) {
   return h + '</table></div><div class="small muted" style="margin-top:6px">Toque numa linha para abrir ou fechar a prova. Toque no título de uma coluna para ordenar. Corrida: cadência em passos por minuto (ppm). Onde não há potenciômetro, a bike mostra só a velocidade. Para ordenar por ritmo, o app compara a velocidade média.</div></div>';
 }
 /* ---- Meu resumo ---- */
+function atlVolume6(d) {
+  var sem = (d.semanas6 && d.semanas6.length ? d.semanas6 : d.semanas) || [];
+  if (!sem.length) return '';
+  var rot = sem.map(function (x) { return x.sem.slice(8, 10) + '/' + x.sem.slice(5, 7); });
+  var h1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ',') + ' h'; };
+  var ser = [{ v: sem.map(function (x) { return x.corH; }), cor: '#3ddc84' }, { v: sem.map(function (x) { return x.bikH; }), cor: '#ff8a3d' }, { v: sem.map(function (x) { return x.natH; }), cor: '#6ea8ff' }, { v: sem.map(function (x) { return x.outH; }), cor: '#9aa0a6' }];
+  var h = '<div class="card"><div class="eyebrow">Horas de treino por semana' + atlQ('resumo') + '</div><div class="small" style="margin:4px 0"><span style="color:#3ddc84">■</span> corrida <span style="color:#ff8a3d">■</span> bike <span style="color:#6ea8ff">■</span> natação <span style="color:#9aa0a6">■</span> outros</div>' + frBarras(rot, ser, h1, 'Horas por semana') + '<div class="small muted">A última barra é a semana em andamento, por isso tende a ficar menor.</div></div>';
+  var sum = function (k) { var t = 0; sem.forEach(function (x) { t += x[k] || 0; }); return t; };
+  var mods = [['Corrida', 'corH', 'corKm', 1], ['Bike', 'bikH', 'bikKm', 1], ['Natação', 'natH', 'natM', 1000], ['Outros', 'outH', null, 1]];
+  var tot = sum('corH') + sum('bikH') + sum('natH') + sum('outH'), n = sem.length;
+  var f1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); };
+  var hm = function (hh) { var m = Math.round(hh * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); };
+  var cel = function (t, a) { return '<td align="' + (a || 'center') + '" style="padding:5px 4px;white-space:nowrap">' + t + '</td>'; }, cab = function (t, a) { return '<th align="' + (a || 'center') + '" style="padding:5px 4px;white-space:nowrap">' + t + '</th>'; };
+  var t = '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:.8rem"><tr>' + cab('Modalidade', 'left') + cab('Horas') + cab('%') + cab('Média/sem.') + cab('Km') + '</tr>';
+  mods.forEach(function (m) {
+    var hh = sum(m[1]); if (!hh && m[0] === 'Outros') return; if (!hh) return;
+    var dist = m[2] ? sum(m[2]) / m[3] : 0;
+    t += '<tr style="border-top:1px solid var(--line)">' + cel(m[0], 'left') + cel(hm(hh)) + cel(tot ? Math.round(hh / tot * 100) + '%' : '–') + cel(hm(hh / n)) + cel(m[2] ? f1(dist) : '–') + '</tr>';
+  });
+  t += '<tr style="border-top:2px solid var(--line);font-weight:700">' + cel('Total', 'left') + cel(hm(tot)) + cel('100%') + cel(hm(tot / n)) + cel('') + '</tr></table></div>';
+  return h + '<div class="card"><div class="eyebrow">Resumo por modalidade · ' + n + ' semanas</div>' + t + '<div class="small muted" style="margin-top:4px">Soma das mesmas semanas do gráfico, com a semana em andamento. Km: distância total na semana (natação convertida de metros). % é a parte de cada modalidade no total de horas.</div></div>';
+}
 function atlResumoTela(d) {
   var r = d.resumo;
   if (!r || !r.sem || !r.sem.length) return '<div class="card"><div class="muted small">O seu resumo das últimas semanas aparece aqui assim que o seu feedback for gerado.</div></div>';
-  var sm = r.sem, h = '<div class="small muted">As 4 últimas semanas, iguais ao resumo que o seu professor vê. A coluna "atual" é a semana em andamento.' + atlQ('resumo') + '</div>', tem = false;
+  var sm = r.sem, h = atlVolume6(d) + '<div class="small muted">As 4 últimas semanas, iguais ao resumo que o seu professor vê. A coluna "atual" é a semana em andamento.' + atlQ('resumo') + '</div>', tem = false;
   [['run', 'Corrida'], ['bike', 'Bike'], ['swim', 'Natação']].forEach(function (k) { var g = ''; try { g = fbGrade(sm, k[0], k[1], r.lt && r.lt[k[0]]); } catch (e) { g = ''; } if (g) { h += g; tem = true; } });
   try { var j = fbGradeJunto(sm); if (j) { h += '<div style="margin-top:10px"><div class="eyebrow">Distribuição de carga' + atlQ('dist') + '</div>' + j + '</div>'; tem = true; } } catch (e) {}
   if (!tem) h += '<div class="card"><div class="muted small">Nenhum treino registrado nas últimas semanas.</div></div>';
