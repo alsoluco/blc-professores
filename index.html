@@ -2622,6 +2622,7 @@ function fbReord(t, perfil) {
   var corta = function (x) { x = x.replace(/\s+/g, ' '); return x.length > 260 ? x.slice(0, 257).replace(/\s\S*$/, '') + '…' : x; };
   var feitoT = 0, prevT = 0, mods = [];
   if (kRes) sec[kRes].forEach(function (ln) { var re = /(corrida|bike|nata[cç][ãa]o)\s+(\d+h\d*|\d+min)\s+para\s+(\d+h\d*|\d+min)/gi, m; while ((m = re.exec(ln))) { var a = fbMin(m[2]), b = fbMin(m[3]); mods.push([m[1].toLowerCase(), a, b]); feitoT += a; prevT += b; } });
+  if (kRes) sec[kRes].forEach(function (ln) { var re2 = /(corrida|bike|nata[cç][ãa]o):?\s+prescrito\s+(\d+h\d*|\d+min)\s*,\s*(?:executado\s+(\d+h\d*|\d+min)|nada registrado)/gi, m; while ((m = re2.exec(ln))) { var a2 = m[3] ? fbMin(m[3]) : 0, b2 = fbMin(m[2]); mods.push([m[1].toLowerCase(), a2, b2]); feitoT += a2; prevT += b2; } });
   var nat = null;
   if (kRes) sec[kRes].forEach(function (ln) { var m = /nata[cç][ãa]o\s+([\d,.]+)\s*(km|m)\s+para\s+([\d,.]+)\s*(km|m)/i.exec(ln); if (m && !nat) { var u = function (v, un) { return parseFloat(v.replace(',', '.')) * (un.toLowerCase() === 'km' ? 1000 : 1); }; nat = [u(m[1], m[2]), u(m[3], m[4])]; } });
   var agg = {}; mods.forEach(function (m) { var k = m[0]; (agg[k] = agg[k] || [0, 0]); agg[k][0] += m[1]; agg[k][1] += m[2]; });
