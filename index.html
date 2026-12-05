@@ -5508,6 +5508,18 @@ function atlPhCorpo(d) {
   return h + '</table></div><div class="small muted" style="margin-top:6px">Toque numa linha para abrir ou fechar a prova. Toque no título de uma coluna para ordenar. Corrida: cadência em passos por minuto (ppm). Onde não há potenciômetro, a bike mostra só a velocidade. Para ordenar por ritmo, o app compara a velocidade média.</div></div>';
 }
 /* ---- Meu resumo ---- */
+function atlTabSem(d, sem) {
+  var pvm = {}; ((d.resumo && d.resumo.sem) || []).forEach(function (w) { if (w && w.ini) pvm[w.ini] = fbSemPv(w); });
+  var f1 = function (v) { return v ? (Math.round(v * 10) / 10).toString().replace('.', ',') : '–'; };
+  var cel = function (t) { return '<td align="center" style="padding:5px 4px;white-space:nowrap">' + t + '</td>'; }, cab = function (t) { return '<th align="center" style="padding:5px 4px;white-space:nowrap">' + t + '</th>'; };
+  var t = '<div style="overflow-x:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:.8rem"><tr>' + cab('Semana') + cab('Volume') + cab('Corrida h') + cab('Bike h') + cab('Natação h') + cab('Natação km') + '</tr>';
+  sem.map(function (x, i) { return { x: x, i: i }; }).reverse().forEach(function (q) {
+    var x = q.x, i = q.i, pv = pvm[x.sem] || 0, hc = (x.corH || 0) + (x.bikH || 0) + (x.natH || 0);
+    var pc = pv > 0 ? Math.round(hc / pv * 100) + '%' : '–';
+    t += '<tr style="border-top:1px solid var(--line)">' + cel(esc(x.sem.slice(8, 10) + '/' + x.sem.slice(5, 7))) + cel(pc) + cel(f1(x.corH) + frAcwr(sem, 'corH', i)) + cel(f1(x.bikH) + frAcwr(sem, 'bikH', i)) + cel(f1(x.natH) + frAcwr(sem, 'natH', i)) + cel(x.natM ? f1(x.natM / 1000) : '–') + '</tr>';
+  });
+  return '<div class="card"><div class="eyebrow">Semana a semana</div>' + t + '</table></div><div class="small muted" style="margin-top:4px">Semana = a segunda-feira em que ela começou. Volume = horas feitas (corrida, bike e natação) em relação às horas prescritas no TrainingPeaks; aparece nas semanas em que o previsto foi registrado. O número ao lado das horas é o ACWR da modalidade: horas da semana ÷ média das 4 semanas anteriores (precisa de pelo menos 3 semanas anteriores). Verde = 0,80 a 1,30, laranja = 1,30 a 1,50, vermelho = acima de 1,50, azul = abaixo de 0,80. * = semana em andamento.</div></div>';
+}
 function atlVolume6(d) {
   var sem = (d.semanas6 && d.semanas6.length ? d.semanas6 : d.semanas) || [];
   if (!sem.length) return '';
@@ -5528,7 +5540,7 @@ function atlVolume6(d) {
     t += '<tr style="border-top:1px solid var(--line)">' + cel(m[0], 'left') + cel(hm(hh)) + cel(tot ? Math.round(hh / tot * 100) + '%' : '–') + cel(hm(hh / n)) + cel(m[2] ? f1(dist) : '–') + '</tr>';
   });
   t += '<tr style="border-top:2px solid var(--line);font-weight:700">' + cel('Total', 'left') + cel(hm(tot)) + cel('100%') + cel(hm(tot / n)) + cel('') + '</tr></table></div>';
-  return h + '<div class="card"><div class="eyebrow">Resumo por modalidade · ' + n + ' semanas</div>' + t + '<div class="small muted" style="margin-top:4px">Soma das mesmas semanas do gráfico, com a semana em andamento. Km: distância total na semana (natação convertida de metros). % é a parte de cada modalidade no total de horas.</div></div>';
+  return h + atlTabSem(d, sem) + '<div class="card"><div class="eyebrow">Resumo por modalidade · ' + n + ' semanas</div>' + t + '<div class="small muted" style="margin-top:4px">Soma das mesmas semanas do gráfico, com a semana em andamento. Km: distância total na semana (natação convertida de metros). % é a parte de cada modalidade no total de horas.</div></div>';
 }
 function atlResumoTela(d) {
   var r = d.resumo;
