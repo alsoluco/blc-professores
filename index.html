@@ -5532,7 +5532,7 @@ function atlVolume6(d) {
 }
 function atlResumoTela(d) {
   var r = d.resumo;
-  if (!r || !r.sem || !r.sem.length) return '<div class="card"><div class="muted small">O seu resumo das últimas semanas aparece aqui assim que o seu feedback for gerado.</div></div>';
+  if (!r || !r.sem || !r.sem.length) { var gv = ''; try { gv = atlVolume6(d); } catch (e) {} return gv + '<div class="card"><div class="muted small">O seu resumo das últimas semanas aparece aqui assim que o seu feedback for gerado.</div></div>'; }
   var sm = r.sem, h = atlVolume6(d) + '<div class="small muted">As 4 últimas semanas, iguais ao resumo que o seu professor vê. A coluna "atual" é a semana em andamento.' + atlQ('resumo') + '</div>', tem = false;
   [['run', 'Corrida'], ['bike', 'Bike'], ['swim', 'Natação']].forEach(function (k) { var g = ''; try { g = fbGrade(sm, k[0], k[1], r.lt && r.lt[k[0]]); } catch (e) { g = ''; } if (g) { h += g; tem = true; } });
   try { var j = fbGradeJunto(sm); if (j) { h += '<div style="margin-top:10px"><div class="eyebrow">Distribuição de carga' + atlQ('dist') + '</div>' + j + '</div>'; tem = true; } } catch (e) {}
