@@ -5517,13 +5517,18 @@ function atlPhCorpo(d) {
 }
 /* ---- Meu resumo ---- */
 function atlLegSem(sem) {
-  var cs = [['corH', '#3ddc84'], ['bikH', '#ff8a3d'], ['natH', '#6ea8ff'], ['outH', '#9aa0a6']];
+  var ls = [['Corrida', 'corH', '#3ddc84'], ['Bike', 'bikH', '#ff8a3d'], ['Natação', 'natH', '#6ea8ff'], ['Outros', 'outH', '#9aa0a6']];
   var hm = function (hh) { var m = Math.round(hh * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); };
-  var h = '<div style="display:flex;padding:0 2.5%;margin:2px 0 6px">';
-  sem.forEach(function (x) {
-    h += '<div style="flex:1;min-width:0;text-align:center;font-size:.72rem;line-height:1.5">' + cs.map(function (c) { var v = x[c[0]] || 0; return v > 0 ? '<div style="color:' + c[1] + ';font-weight:700;white-space:nowrap">' + hm(v) + '</div>' : '<div class="muted">–</div>'; }).join('') + '</div>';
+  var td = 'padding:3px 4px;text-align:center;white-space:nowrap';
+  var h = '<div style="overflow-x:auto;margin:4px 0 6px"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><tr><th style="' + td + '"></th>';
+  sem.forEach(function (x) { h += '<th style="' + td + ';font-weight:600" class="muted">' + String(x.sem || '').slice(8, 10) + '/' + String(x.sem || '').slice(5, 7) + '</th>'; });
+  h += '</tr>';
+  ls.forEach(function (l) {
+    h += '<tr><td style="padding:3px 4px;text-align:left;white-space:nowrap;font-weight:700;color:' + l[2] + '">' + l[0] + '</td>';
+    sem.forEach(function (x) { var v = x[l[1]] || 0; h += '<td style="' + td + '">' + (v > 0 ? '<b style="color:' + l[2] + '">' + hm(v) + '</b>' : '<span class="muted">–</span>') + '</td>'; });
+    h += '</tr>';
   });
-  return h + '</div>';
+  return h + '</table></div>';
 }
 function atlTabSem(d, sem) {
   var pvm = {}; ((d.resumo && d.resumo.sem) || []).forEach(function (w) { if (w && w.ini) pvm[w.ini] = fbSemPv(w); });
