@@ -5621,6 +5621,15 @@ function atlFbBox() {
     $('fbAtl').innerHTML = !r.acesso ? '<div class="small muted">Este atleta ainda não tem acesso ao app do atleta.</div>'
       : '<div class="eyebrow">Visão do atleta' + (r.acessoAtivo ? '' : ' · acesso bloqueado') + '</div><div class="small muted">' + (r.acessoAtivo ? 'Este feedback aparece sozinho para o atleta no app, sem precisar liberar.' : 'O atleta não vê nada enquanto o acesso estiver bloqueado.') + '</div>';
   }).catch(function () {});
+  call('atlBemEstarProf', { tp: D.a.tp }, true).then(function (r) {
+    var b = $('fbAtl'); if (!b || !r.linhas || !r.linhas.length) return;
+    var it = function (x) {
+      var dor = Object.keys(x.dor || {}).map(function (k) { return k + ' ' + x.dor[k]; }).join(', '), doe = (x.doe || []).join(', ');
+      return '<div class="small" style="margin:6px 0;padding:6px 8px;border-left:3px solid ' + (x.nota === null ? 'var(--line)' : atlFaixaCor(x.nota)) + '"><b>Semana de ' + fbFd(x.sem) + '</b> · nota ' + (x.nota === null ? '--' : String(x.nota).replace('.', ',') + ' (' + atlFaixaTxt(x.nota) + ')') + (x.peso ? ' · ' + esc(x.peso) + ' kg' : '') +
+        '<br>Dor: ' + (dor ? esc(dor) : 'sem dor') + (doe ? '<br>Sintomas: ' + esc(doe) : '') + (x.ciclo ? '<br>Ciclo menstrual: ' + esc(x.ciclo) : '') + (x.texto ? '<br><span class="muted">' + esc(x.texto) + '</span>' : '') + '</div>';
+    };
+    b.innerHTML += '<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><div class="eyebrow">Como me sinto (resposta do atleta)</div>' + r.linhas.map(it).join('') + '</div>';
+  }).catch(function () {});
   call('atlDuvidasProf', { tp: D.a.tp }, true).then(function (r) {
     var b = $('fbAtl'); if (!b || !r.duvidas || !r.duvidas.length) return;
     var mia = r.duvidas.filter(function (x) { return x.ini === D.rsIni && x.fim === D.rsFim; }), outras = r.duvidas.filter(function (x) { return mia.indexOf(x) < 0; });
