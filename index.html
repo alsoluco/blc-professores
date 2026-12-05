@@ -2388,6 +2388,12 @@ function fbRitC(m, kind) {
   if (kind === 'bike') return m.pot ? m.pot + ' W' : (m.fc ? m.fc + ' bpm' : '–');
   return m.rit ? fbPace(m.rit) : '–';
 }
+function fbZonasC(a, nm) {
+  if (!a || !a.length) return '–';
+  var tot = 0; a.forEach(function (v) { tot += v || 0; });
+  if (tot < 5) return '–';
+  return a.map(function (v, i) { var p = Math.round((v || 0) / tot * 100); return '<span class="small" style="display:block;white-space:nowrap' + (p ? '' : ';opacity:.45') + '">' + nm[i] + ' <b>' + p + '%</b></span>'; }).join('');
+}
 function fbGrade(sem, kind, nome, lt) {
   var ws = sem.map(function (w) { return w.m && w.m[kind] ? w.m[kind] : null; });
   if (!ws.some(function (x) { return x; }) && !sem.some(function (w) { return w.pv && w.pv[kind]; })) return '';
@@ -2418,6 +2424,8 @@ function fbGrade(sem, kind, nome, lt) {
   t += linha(rotRit, function (m) { return kind === 'bike' ? fbRitC(m, 'bike') : (m.rit ? fbPace(m.rit) : '–'); });
   if (kind !== 'swim') { t += linha('IF da semana', function (m) { return m.if != null ? fbN(m.if, 2) : '–'; }); t += linha('FC mais frequente', function (m) { return fbFxC(m.fx, lt); }); }
   if (kind !== 'swim' && sem.some(function (w) { return w.dz && w.dz[kind]; })) t += linhaW('Distribuição de carga (por FC)', function (w) { return fbModeloC(w.dz && w.dz[kind]); });
+  if (sem.some(function (w) { return w.zn && w.zn[kind] && w.zn[kind].fc; })) t += linhaW('Zonas de FC (Friel, 7 zonas)', function (w) { return fbZonasC(w.zn && w.zn[kind] && w.zn[kind].fc, ['Z1', 'Z2', 'Z3', 'Z4', 'Z5a', 'Z5b', 'Z5c']); });
+  if (kind === 'bike' && sem.some(function (w) { return w.zn && w.zn.bike && w.zn.bike.pt; })) t += linhaW('Zonas de potência (Coggan, 7 zonas)', function (w) { return fbZonasC(w.zn && w.zn.bike && w.zn.bike.pt, ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7']); });
   if (sem.some(function (w) { return w.da && w.da[kind]; })) t += linhaW(kind === 'run' ? 'Distribuição por ritmo' : (kind === 'swim' ? 'Distribuição por ritmo (natação)' : 'Distribuição por potência'), function (w) { var z = w.da && w.da[kind]; if (!z) return '–'; return fbModeloC(z) + (kind === 'bike' && w.da.bf ? '<span class="small" style="display:block;color:#ffb020">sem potência: usou FC</span>' : ''); });
   if (kind !== 'swim' || sem.some(function (w) { return w.tp && w.tp[kind] && w.tp[kind].w != null; })) t += linhaW('Temperatura média da semana', function (w) { var x = w.tp && w.tp[kind]; return x && x.w != null ? '<b style="color:#ffb020">' + x.w + '°C</b>' : '<span class="small muted">sem dado</span>'; });
   t += sec('Treino mais longo', cv);
@@ -5554,7 +5562,7 @@ function atlVolume6(d) {
 function atlResumoTela(d) {
   var r = d.resumo;
   if (!r || !r.sem || !r.sem.length) { var gv = ''; try { gv = atlVolume6(d); } catch (e) {} return gv + '<div class="card"><div class="muted small">O seu resumo das últimas semanas aparece aqui assim que o seu feedback for gerado.</div></div>'; }
-  var sm = r.sem, h = atlVolume6(d) + '<div class="small muted">As 4 últimas semanas, iguais ao resumo que o seu professor vê. A coluna "atual" é a semana em andamento.' + atlQ('resumo') + '</div>', tem = false;
+  var sm = r.sem, h = atlVolume6(d) + '<div class="small muted">As 6 últimas semanas, iguais ao resumo que o seu professor vê. A coluna "atual" é a semana em andamento.' + atlQ('resumo') + '</div>', tem = false;
   [['run', 'Corrida'], ['bike', 'Bike'], ['swim', 'Natação']].forEach(function (k) { var g = ''; try { g = fbGrade(sm, k[0], k[1], r.lt && r.lt[k[0]]); } catch (e) { g = ''; } if (g) { h += g; tem = true; } });
   try { var j = fbGradeJunto(sm); if (j) { h += '<div style="margin-top:10px"><div class="eyebrow">Distribuição de carga' + atlQ('dist') + '</div>' + j + '</div>'; tem = true; } } catch (e) {}
   if (!tem) h += '<div class="card"><div class="muted small">Nenhum treino registrado nas últimas semanas.</div></div>';
