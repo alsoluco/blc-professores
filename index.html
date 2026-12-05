@@ -5508,6 +5508,15 @@ function atlPhCorpo(d) {
   return h + '</table></div><div class="small muted" style="margin-top:6px">Toque numa linha para abrir ou fechar a prova. Toque no título de uma coluna para ordenar. Corrida: cadência em passos por minuto (ppm). Onde não há potenciômetro, a bike mostra só a velocidade. Para ordenar por ritmo, o app compara a velocidade média.</div></div>';
 }
 /* ---- Meu resumo ---- */
+function atlLegSem(sem) {
+  var cs = [['corH', '#3ddc84'], ['bikH', '#ff8a3d'], ['natH', '#6ea8ff'], ['outH', '#9aa0a6']];
+  var hm = function (hh) { var m = Math.round(hh * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); };
+  var h = '<div style="display:flex;padding:0 2.5%;margin:2px 0 6px">';
+  sem.forEach(function (x) {
+    h += '<div style="flex:1;min-width:0;text-align:center;font-size:.72rem;line-height:1.5">' + cs.map(function (c) { var v = x[c[0]] || 0; return v > 0 ? '<div style="color:' + c[1] + ';font-weight:700;white-space:nowrap">' + hm(v) + '</div>' : '<div class="muted">–</div>'; }).join('') + '</div>';
+  });
+  return h + '</div>';
+}
 function atlTabSem(d, sem) {
   var pvm = {}; ((d.resumo && d.resumo.sem) || []).forEach(function (w) { if (w && w.ini) pvm[w.ini] = fbSemPv(w); });
   var f1 = function (v) { return v ? (Math.round(v * 10) / 10).toString().replace('.', ',') : '–'; };
@@ -5526,7 +5535,7 @@ function atlVolume6(d) {
   var rot = sem.map(function (x) { return x.sem.slice(8, 10) + '/' + x.sem.slice(5, 7); });
   var h1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ',') + ' h'; };
   var ser = [{ v: sem.map(function (x) { return x.corH; }), cor: '#3ddc84' }, { v: sem.map(function (x) { return x.bikH; }), cor: '#ff8a3d' }, { v: sem.map(function (x) { return x.natH; }), cor: '#6ea8ff' }, { v: sem.map(function (x) { return x.outH; }), cor: '#9aa0a6' }];
-  var h = '<div class="card"><div class="eyebrow">Horas de treino por semana' + atlQ('resumo') + '</div><div class="small" style="margin:4px 0"><span style="color:#3ddc84">■</span> corrida <span style="color:#ff8a3d">■</span> bike <span style="color:#6ea8ff">■</span> natação <span style="color:#9aa0a6">■</span> outros</div>' + frBarras(rot, ser, h1, 'Horas por semana') + '<div class="small muted">A última barra é a semana em andamento, por isso tende a ficar menor.</div></div>';
+  var h = '<div class="card"><div class="eyebrow">Horas de treino por semana' + atlQ('resumo') + '</div><div class="small" style="margin:4px 0"><span style="color:#3ddc84">■</span> corrida <span style="color:#ff8a3d">■</span> bike <span style="color:#6ea8ff">■</span> natação <span style="color:#9aa0a6">■</span> outros</div>' + frBarras(rot, ser, h1, 'Horas por semana') + atlLegSem(sem) + '<div class="small muted">A última barra é a semana em andamento, por isso tende a ficar menor.</div></div>';
   var sum = function (k) { var t = 0; sem.forEach(function (x) { t += x[k] || 0; }); return t; };
   var mods = [['Corrida', 'corH', 'corKm', 1], ['Bike', 'bikH', 'bikKm', 1], ['Natação', 'natH', 'natM', 1000], ['Outros', 'outH', null, 1]];
   var tot = sum('corH') + sum('bikH') + sum('natH') + sum('outH'), n = sem.length;
