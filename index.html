@@ -2621,15 +2621,15 @@ function fbReord(t, perfil) {
   var pega = function (pre) { var k = ord.filter(function (x) { return x.indexOf(pre) === 0; })[0]; return k ? sec[k].map(function (x) { return x.replace(/^[•\-+]\s*/, '').trim(); }).filter(Boolean) : []; };
   var corta = function (x) { x = x.replace(/\s+/g, ' '); return x.length > 260 ? x.slice(0, 257).replace(/\s\S*$/, '') + '…' : x; };
   var feitoT = 0, prevT = 0, mods = [];
-  if (kRes) sec[kRes].forEach(function (ln) { var re = /(corrida|bike|nata[cç][ãa]o)\s+(\d+h\d*|\d+min)\s+para\s+(\d+h\d*|\d+min)/gi, m; while ((m = re.exec(ln))) { var a = fbMin(m[2]), b = fbMin(m[3]); mods.push([m[1].toLowerCase(), a, b]); feitoT += a; prevT += b; } });
+  if (kRes) sec[kRes].forEach(function (ln) { var re = /(corrida|bike|nata[cç][ãa]o)\s*:?\s+(\d+h\d*|\d+min)(?:\s+feitas?)?\s+(?:para|de)\s+(\d+h\d*|\d+min)/gi, m; while ((m = re.exec(ln))) { var a = fbMin(m[2]), b = fbMin(m[3]); mods.push([m[1].toLowerCase(), a, b]); feitoT += a; prevT += b; } });
   if (kRes) sec[kRes].forEach(function (ln) { var re2 = /(corrida|bike|nata[cç][ãa]o):?\s+prescrito\s+(\d+h\d*|\d+min)\s*,\s*(?:executado\s+(\d+h\d*|\d+min)|nada registrado)/gi, m; while ((m = re2.exec(ln))) { var a2 = m[3] ? fbMin(m[3]) : 0, b2 = fbMin(m[2]); mods.push([m[1].toLowerCase(), a2, b2]); feitoT += a2; prevT += b2; } });
   var nat = null;
-  if (kRes) sec[kRes].forEach(function (ln) { var m = /nata[cç][ãa]o\s+([\d,.]+)\s*(km|m)\s+para\s+([\d,.]+)\s*(km|m)/i.exec(ln); if (m && !nat) { var u = function (v, un) { return parseFloat(v.replace(',', '.')) * (un.toLowerCase() === 'km' ? 1000 : 1); }; nat = [u(m[1], m[2]), u(m[3], m[4])]; } });
+  if (kRes) sec[kRes].forEach(function (ln) { var m = /nata[cç][ãa]o\s*:?\s+([\d,.]+)\s*(km|m)(?:\s+feitos?)?\s+(?:para|de)\s+([\d,.]+)\s*(km|m)/i.exec(ln); if (m && !nat) { var u = function (v, un) { var k = un.toLowerCase() === 'km'; return parseFloat(k ? v.replace(',', '.') : v.replace(/\./g, '').replace(',', '.')) * (k ? 1000 : 1); }; nat = [u(m[1], m[2]), u(m[3], m[4])]; } });
   var agg = {}; mods.forEach(function (m) { var k = m[0]; (agg[k] = agg[k] || [0, 0]); agg[k][0] += m[1]; agg[k][1] += m[2]; });
   var pct = prevT ? Math.round(feitoT / prevT * 100) : null, res = ['RESUMO DA SEMANA'];
   if (pct !== null) {
     var av = pct >= 110 ? 'acima do previsto' : pct >= 95 ? 'muito boa, dentro do esperado' : pct >= 85 ? 'boa, perto do esperado' : pct >= 70 ? 'parcial, abaixo do esperado' : 'bem abaixo do esperado';
-    if (nat && nat[1] > 0 && nat[0] / nat[1] < 0.8) av = (pct >= 85 ? 'boa em bike e corrida' : av) + ', mas com a natação abaixo da distância';
+    if (nat && nat[1] > 0 && nat[0] / nat[1] < 0.8) av = (pct >= 85 && pct < 110 ? 'boa em bike e corrida' : av) + ', mas com a natação abaixo da distância';
     res.push('• Execução ' + av + ': ' + pct + '% do volume da planilha em tempo de bike e corrida (' + fbHrs(feitoT) + ' feitas de ' + fbHrs(prevT) + ' previstas).');
     var pm = Object.keys(agg).filter(function (k) { return agg[k][1] > 0; }).map(function (k) { return k + ' ' + Math.round(agg[k][0] / agg[k][1] * 100) + '%'; });
     if (pm.length > 1) res.push('• Por modalidade: ' + pm.join(', ') + '.');
