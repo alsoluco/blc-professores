@@ -5075,6 +5075,8 @@ function atlModRot(mod, gen) {
 function atlQ(id, rot) { return '<button type="button" class="atl-q" title="' + esc(rot || 'O que é isto?') + '" aria-label="' + esc(rot || 'O que é isto?') + '" onclick="atlAjuda(\'' + id + '\')" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border-radius:50%;border:1px solid var(--cyan);background:transparent;color:var(--cyan);font-weight:700;font-size:13px;line-height:1;cursor:pointer;padding:0;vertical-align:middle">?</button>'; }
 function atlAjuda(id) { AT.aba = 'duv'; AT.duvId = id; atlDesenha(); setTimeout(function () { var e = $('duv-' + id); if (e) { e.open = true; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 60); }
 var ATL_DUV = [
+  ['carga', 'Estado físico (condicionamento, fadiga e forma)', 'Mostra como o seu treino dos últimos dias se acumula. Condicionamento (linha azul) é a média da sua carga de treino nas últimas 6 semanas: sobe devagar e cai devagar. Fadiga (linha rosa) é a média dos últimos 7 dias: sobe e cai rápido. Forma é condicionamento menos fadiga. O ACWR é a fadiga dividida pelo condicionamento. Você pode ver o total ou cada modalidade separada (natação, bike, corrida).', 'Norte da forma: acima de 20 = Adaptado (descansado demais, pouco estímulo); de 5 a 20 = Descansado; de -10 a 5 = Mantendo; de -30 a -10 = Evoluindo (zona normal de treino forte); abaixo de -30 = Alto risco. ACWR de 0,8 a 1,3 é a faixa tranquila; acima de 1,5 a carga subiu rápido demais para o que o corpo está acostumado. A carga vem do TSS do TrainingPeaks e, na natação, do TSS estimado.', 'Modelo de carga do TrainingPeaks (CTL, ATL e TSB). Faixas de forma iguais às do Intervals.icu. ACWR: razão entre carga aguda e crônica.'],
+  ['tssalerta', 'Alertas de TSS e IF', 'Avisam quando o TSS ou o IF de um treino parece fora do normal: sem TSS, TSS que não fecha com o IF, IF acima de 1,10, TSS acima de 250 ou TSS muito acima do planejado.', 'Norte: um alerta não quer dizer que você errou. Pode ser limiar desatualizado, sensor com problema ou treino diferente do prescrito. Seu professor recebe os mesmos avisos e ajusta. Se foi um treino diferente do planejado, descreva no post-activity.', 'Regras do próprio app, criadas a partir do TSS e do IF do TrainingPeaks.'],
   ['ajuste', 'Ajuste para hoje', 'Aparece quando o seu corpo mostrou sinais de que precisa de mais descanso (HRV mais baixo, frequência cardíaca de repouso mais alta ou pouca energia).', 'Se aparecer, siga a orientação: é para você treinar com inteligência, não para parar de treinar. Quando estiver tudo dentro do esperado, não aparece nenhum alerta. Os sinais pesam mais quando vêm juntos e por mais de um dia.', 'Explicação geral. Não vem dos seus artigos.'],
   ['hrv', 'HRV (variabilidade da frequência cardíaca)', 'É a variação, em milissegundos, do tempo entre uma batida do coração e a seguinte, medida pelo relógio enquanto você dorme. Parece estranho, mas um coração descansado varia mais de uma batida para a outra.', 'Norte: o que importa é a sua própria base (a linha tracejada), não o número dos outros. HRV acima ou perto da sua base = boa recuperação. HRV caindo por vários dias seguidos = o corpo está cansado, estressado ou doente. Em semanas pesadas é normal cair um pouco; se cair muito (mais de 15 a 20%) e vier junto com sono ruim, pegue mais leve.', 'Explicação geral. Não vem dos seus artigos (não há artigo sobre HRV na sua base).'],
   ['fcr', 'Frequência cardíaca de repouso', 'São as batidas do coração por minuto quando você está em repouso total, medidas pelo relógio durante o sono.', 'Norte: quanto mais perto da sua base, melhor. Se ela subir de 3 a 5 batidas ou mais por vários dias, é sinal de cansaço, pouco sono, estresse, calor ou início de doença. Cair um pouco com o treino em dia é um bom sinal de condicionamento.', 'Explicação geral. Não vem dos seus artigos.'],
@@ -5574,6 +5576,68 @@ function atlResumoTela(d) {
   if (!tem) h += '<div class="card"><div class="muted small">Nenhum treino registrado nas últimas semanas.</div></div>';
   return h;
 }
+/* ---- Estado físico: condicionamento, fadiga e forma por modalidade ---- */
+var CG_MOD = [['t', 'Total'], ['n', 'Natação'], ['b', 'Bike'], ['c', 'Corrida']];
+function cgSerie(txt, ini) {
+  if (!txt) return null;
+  var p = String(txt).split('|'); if (p.length < 3) return null;
+  var c = parseFloat(p[0]) || 0, a = parseFloat(p[1]) || 0, ts = p.slice(2).join('|').split(',').map(function (x) { return parseFloat(x) || 0; }), o = { tss: ts, ctl: [], atl: [], tsb: [], acwr: [] };
+  ts.forEach(function (t) { var tb = c - a; c += (t - c) / 42; a += (t - a) / 7; o.ctl.push(c); o.atl.push(a); o.tsb.push(tb); o.acwr.push(c > 1 ? a / c : null); });
+  o.ini = ini; return o;
+}
+function cgDados(ca) {
+  if (ca._p) return ca._p;
+  var out = {}, tot = String(ca.total || '').split('|'), ini = tot[0] || '2026-10-25';
+  out.t = cgSerie(tot.slice(1).join('|'), ini);
+  var m = String(ca.mod || '').split('~');
+  ['n', 'b', 'c'].forEach(function (k, i) { out[k] = cgSerie(m[i], ini); });
+  out.al = String(ca.alertas || '').split(';').filter(Boolean).map(function (r) { var q = r.split('|'); return { d: q[0], m: q[1], t: q[2], tss: +q[3], iff: +q[4], pl: +q[5], min: +q[6], c: String(q[7] || '').split('+') }; });
+  ca._p = out; return out;
+}
+function cgFaixa(tsb) {
+  if (tsb > 20) return ['Adaptado', '#6ea8ff'];
+  if (tsb > 5) return ['Descansado', '#3ddc84'];
+  if (tsb > -10) return ['Mantendo', '#9aa0a6'];
+  if (tsb > -30) return ['Evoluindo', '#ff8a3d'];
+  return ['Alto risco', '#ff5a5a'];
+}
+function cgDia(ini, i) { var d = new Date(ini + 'T12:00:00'); d.setDate(d.getDate() + i); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function cgFmt(x, n) { return (Math.round(x * Math.pow(10, n || 0)) / Math.pow(10, n || 0)).toString().replace('.', ','); }
+function cgAcwrCor(v) { return v == null ? 'currentColor' : v > 1.5 ? '#ff5a5a' : v > 1.3 ? '#ff8a3d' : v >= 0.8 ? '#3ddc84' : '#6ea8ff'; }
+function cgGrafico(s) {
+  var n = s.ctl.length, W = 340, H = 190, L = 30, R = 10, T = 12, B = 22, mx = 5, mn = 0;
+  s.ctl.concat(s.atl).forEach(function (v) { if (v > mx) mx = v; });
+  mx = Math.ceil(mx * 1.1 / 10) * 10;
+  var X = function (i) { return L + i * (W - L - R) / (n - 1); }, Y = function (v) { return T + (mx - v) * (H - T - B) / (mx - mn); };
+  var g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Condicionamento e fadiga" style="display:block;overflow:visible">';
+  [0, 0.5, 1].forEach(function (f) { var v = mx * f; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="currentColor" opacity=".15"/><text x="' + (L - 4) + '" y="' + (Y(v) + 3).toFixed(1) + '" font-size="9" text-anchor="end" fill="currentColor" opacity=".7">' + Math.round(v) + '</text>'; });
+  var path = function (a) { return a.map(function (v, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join(' '); };
+  g += '<path d="' + path(s.atl) + '" fill="none" stroke="#ff6fa8" stroke-width="2" stroke-linejoin="round"/><path d="' + path(s.ctl) + '" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linejoin="round"/>';
+  [0, 14, 28, 41].forEach(function (i) { g += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">' + cgDia(s.ini, i) + '</text>'; });
+  return g + '</svg>';
+}
+function atlCargaCard(d) {
+  var ca = d.carga; if (!ca) return '';
+  var D; try { D = cgDados(ca); } catch (e) { return ''; }
+  var k = AT.cm || 't', s = D[k]; if (!s) return '';
+  var n = s.ctl.length - 1, tb = s.tsb[n], ct = s.ctl[n], at = s.atl[n], ac = s.acwr[n], fx = cgFaixa(ct - at);
+  var h = '<div class="card"><div class="eyebrow">Estado físico' + atlQ('carga') + '</div>' +
+    '<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">' + CG_MOD.map(function (m) { return '<button type="button" class="btn btn-sm' + (k === m[0] ? ' btn-green' : '') + '" onclick="AT.cm=\'' + m[0] + '\';atlDesenha()">' + m[1] + '</button>'; }).join('') + '</div>';
+  if (!(ct > 0.5 || at > 0.5)) return h + '<div class="muted small">Sem treino registrado nesta modalidade nas últimas 6 semanas.</div></div>';
+  h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0"><div><div class="small muted">Condicionamento</div><div style="font-size:1.4rem;font-weight:700;color:#6ea8ff">' + cgFmt(ct, 0) + '</div></div><div><div class="small muted">Fadiga</div><div style="font-size:1.4rem;font-weight:700;color:#ff6fa8">' + cgFmt(at, 0) + '</div></div><div><div class="small muted">Forma</div><div style="font-size:1.4rem;font-weight:700">' + cgFmt(ct - at, 0) + '</div></div><div><div class="small muted">ACWR</div><div style="font-size:1.4rem;font-weight:700;color:' + cgAcwrCor(ac) + '">' + (ac == null ? '–' : cgFmt(ac, 2)) + '</div></div></div>' +
+    '<div style="margin-bottom:6px"><span class="tag" style="border-color:' + fx[1] + ';color:' + fx[1] + '">' + fx[0] + '</span></div>' + cgGrafico(s) +
+    '<div class="small" style="margin-top:4px"><span style="color:#6ea8ff">■</span> condicionamento <span style="color:#ff6fa8">■</span> fadiga · 6 semanas até ' + cgDia(s.ini, n) + '</div>';
+  var ws = [], j; for (j = n; j >= 6 && ws.length < 6; j -= 7) ws.push(j); ws.reverse();
+  h += '<div style="overflow-x:auto;margin-top:10px"><table class="small" style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Semana até</th><th>TSS</th><th>ACWR Total</th><th>Nat.</th><th>Bike</th><th>Corr.</th></tr>' + ws.map(function (i) {
+    var ts = 0, q; for (q = i - 6; q <= i; q++) ts += s.tss[q] || 0;
+    var cel = function (kk) { var z = D[kk], v = z ? z.acwr[i] : null; return '<td style="text-align:center;color:' + cgAcwrCor(v) + ';font-weight:700">' + (v == null ? '–' : cgFmt(v, 2)) + '</td>'; };
+    return '<tr style="border-top:1px solid var(--line)"><td>' + cgDia(s.ini, i) + (i === n ? '*' : '') + '</td><td style="text-align:center">' + Math.round(ts) + '</td>' + cel('t') + cel('n') + cel('b') + cel('c') + '</tr>';
+  }).join('') + '</table></div><div class="small muted" style="margin-top:4px">* até hoje. TSS da modalidade escolhida; ACWR = fadiga ÷ condicionamento, ao fim da semana. Atualizado em ' + esc(ca.em || '') + '.</div>';
+  var RT = { SD: 'sem TSS/IF', CF: 'TSS não fecha com o IF', IF: 'IF acima de 1,10', T2: 'TSS acima de 250', PL: 'TSS bem acima do planejado' }, MN = { N: 'Natação', B: 'Bike', C: 'Corrida' };
+  var al = D.al.slice(-8).reverse();
+  if (al.length) h += '<div style="margin-top:10px"><div class="eyebrow">Alertas de TSS e IF' + atlQ('tssalerta') + '</div>' + al.map(function (a) { return '<div class="small" style="margin:4px 0;padding:4px 8px;border-left:3px solid #ff8a3d">' + esc(a.d.slice(3) + '/' + a.d.slice(0, 2)) + ' · ' + esc(MN[a.m] || a.m) + ' · ' + esc(a.t.trim()) + '<br><span class="muted">TSS ' + Math.round(a.tss) + (a.iff ? ' · IF ' + cgFmt(a.iff, 2) : '') + (a.pl ? ' · planejado ' + Math.round(a.pl) : '') + ' · ' + a.c.map(function (c) { return RT[c] || c; }).join(', ') + '</span></div>'; }).join('') + '</div>';
+  return h + '</div>';
+}
 /* ---- Feedback e dúvidas ---- */
 function atlFbTela(d) {
   if (!d.feedbacks.length) return '<div class="card"><div class="muted small">Quando o seu professor liberar um feedback, ele aparece aqui.</div></div>';
@@ -5613,7 +5677,7 @@ function atlDesenha() {
     var ks = Object.keys(d.ficha || {});
     h += '<div class="card"><div class="eyebrow">Meus dados</div>' + (ks.length ? ks.map(function (k) { return '<div class="small"><span class="muted">' + esc(k) + ':</span> ' + esc(d.ficha[k]) + '</div>'; }).join('') : '<div class="muted small">Sem dados cadastrados.</div>') + '<div class="small muted">Algum dado errado? Fale com o seu professor.</div></div>';
   } else if (AT.aba === 'fb') h += atlFbTela(d);
-  else if (AT.aba === 'res') h += atlResumoTela(d);
+  else if (AT.aba === 'res') h += atlCargaCard(d) + atlResumoTela(d);
   else if (AT.aba === 'sau') h += atlSaude(d);
   else if (AT.aba === 'lim') h += atlLimiares(d);
   else if (AT.aba === 'be') h += atlBemForm(be);
