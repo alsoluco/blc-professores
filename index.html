@@ -5562,14 +5562,25 @@ function atlVolume6(d) {
   var f1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); };
   var hm = function (hh) { var m = Math.round(hh * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); };
   var cel = function (t, a) { return '<td align="' + (a || 'center') + '" style="padding:5px 4px;white-space:nowrap">' + t + '</td>'; }, cab = function (t, a) { return '<th align="' + (a || 'center') + '" style="padding:5px 4px;white-space:nowrap">' + t + '</th>'; };
-  var t = '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:.8rem"><tr>' + cab('Modalidade', 'left') + cab('Horas') + cab('%') + cab('Média/sem.') + cab('Km') + '</tr>';
+  var pvm = {}; ((d.resumo && d.resumo.sem) || []).forEach(function (w) { if (w && w.ini) pvm[w.ini] = w.pv || {}; });
+  var pk = { corH: 'run', bikH: 'bike', natH: 'swim' };
+  var pres = function (hk) { var pv = 0, fe = 0; sem.forEach(function (x, i) { if (i === sem.length - 1) return; var p = (pvm[x.sem] || {})[pk[hk]]; if (p > 0) { pv += p; fe += x[hk] || 0; } }); return [fe, pv]; };
+  var kmDe = function (m) { return m[2] ? sum(m[2]) / m[3] : 0; };
+  var linha = function (nome, hh, km, pr, tem, forte) {
+    var st = 'border-top:' + (forte ? '2px' : '1px') + ' solid var(--line)' + (forte ? ';font-weight:700' : '');
+    return '<tr style="' + st + '">' + cel(nome, 'left') + cel(hm(hh)) + cel(tem ? f1(km) : '–') + cel(pr && pr[1] > 0 ? hm(pr[1]) : '–') + cel(pr && pr[1] > 0 ? Math.round(pr[0] / pr[1] * 100) + '%' : '–') + cel(hm(hh / n)) + cel(tem ? f1(km / n) : '–') + '</tr>';
+  };
+  var t = '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:.8rem"><tr>' + cab('Modalidade', 'left') + cab('Horas') + cab('Km') + cab('Prescrito') + cab('Cumprido') + cab('Média h/sem.') + cab('Média km/sem.') + '</tr>';
+  var tri = { h: 0, km: 0, fe: 0, pv: 0 };
   mods.forEach(function (m) {
-    var hh = sum(m[1]); if (!hh && m[0] === 'Outros') return; if (!hh) return;
-    var dist = m[2] ? sum(m[2]) / m[3] : 0;
-    t += '<tr style="border-top:1px solid var(--line)">' + cel(m[0], 'left') + cel(hm(hh)) + cel(tot ? Math.round(hh / tot * 100) + '%' : '–') + cel(hm(hh / n)) + cel(m[2] ? f1(dist) : '–') + '</tr>';
+    var hh = sum(m[1]); if (!hh) return;
+    var km = kmDe(m), pr = m[0] === 'Outros' ? null : pres(m[1]);
+    if (m[0] !== 'Outros') { tri.h += hh; tri.km += km; tri.fe += pr[0]; tri.pv += pr[1]; }
+    t += linha(m[0], hh, km, pr, !!m[2], false);
   });
-  t += '<tr style="border-top:2px solid var(--line);font-weight:700">' + cel('Total', 'left') + cel(hm(tot)) + cel('100%') + cel(hm(tot / n)) + cel('') + '</tr></table></div>';
-  return h + atlTabSem(d, sem) + '<div class="card"><div class="eyebrow">Resumo por modalidade · ' + n + ' semanas</div>' + t + '<div class="small muted" style="margin-top:4px">Soma das mesmas semanas do gráfico, com a semana em andamento. Km: distância total na semana (natação convertida de metros). % é a parte de cada modalidade no total de horas.</div></div>';
+  t += linha('Triatlo', tri.h, tri.km, [tri.fe, tri.pv], true, false);
+  t += '<tr style="border-top:2px solid var(--line);font-weight:700">' + cel('Total', 'left') + cel(hm(tot)) + cel('') + cel('') + cel('') + cel(hm(tot / n)) + cel('') + '</tr></table></div>';
+  return h + atlTabSem(d, sem) + '<div class="card"><div class="eyebrow">Resumo por modalidade · ' + n + ' semanas</div>' + t + '<div class="small muted" style="margin-top:4px">Soma das mesmas semanas do gráfico, com a semana em andamento. Km: distância total (natação convertida de metros). Prescrito: horas previstas no TrainingPeaks nas semanas fechadas em que o previsto foi registrado. Cumprido: horas feitas nessas mesmas semanas ÷ prescrito (a semana em andamento fica de fora). Triatlo = natação + bike + corrida, sem outros.</div></div>';
 }
 function atlResumoTela(d) {
   var r = d.resumo;
