@@ -5168,7 +5168,8 @@ function atlLeit(chave, t) {
   return t.dir === 'sem dados' ? 'Ainda não há dados suficientes.' : (t.cor === '#ff5a5a' ? m[0] : (t.cor === 'var(--cyan)' ? m[1] : m[2]));
 }
 function atlGrafBox(tit, ajuda, t, graf, leit) {
-  return '<div class="card"><div style="font-size:.9rem;font-weight:700">' + esc(tit) + atlQ(ajuda) + '</div><div style="font-size:.8rem;color:' + t.cor + ';font-weight:600">' + esc(t.txt) + '</div>' + graf + (leit ? '<div class="small" style="margin-top:6px;padding:6px 8px;border-left:3px solid ' + (t.cor === '#ff5a5a' ? '#ff5a5a' : 'var(--cyan)') + '"><b>Leitura:</b> ' + esc(leit) + '</div>' : '') + '</div>';
+  graf = '<div style="max-width:290px;margin:0 auto">' + graf + '</div>';
+  return '<div class="card" style="padding:10px"><div style="font-size:.9rem;font-weight:700">' + esc(tit) + atlQ(ajuda) + '</div><div style="font-size:.8rem;color:' + t.cor + ';font-weight:600">' + esc(t.txt) + '</div>' + graf + (leit ? '<div class="small" style="margin-top:6px;padding:6px 8px;border-left:3px solid ' + (t.cor === '#ff5a5a' ? '#ff5a5a' : 'var(--cyan)') + '"><b>Leitura:</b> ' + esc(leit) + '</div>' : '') + '</div>';
 }
 function atlSaudeSemanal(d) {
   var l = (d.saudeSem || []).filter(function (x) { return x.hrv != null || x.fcr != null || x.bb != null || x.sono != null; });
@@ -5184,23 +5185,53 @@ function atlSaudeSemanal(d) {
   });
   return h;
 }
+function atlRecom(sr, S2) {
+  var pct = function (a) { var f = null, l = null; (a || []).forEach(function (v) { if (v != null) { if (f === null) f = v; l = v; } }); return (f && l !== null) ? (l - f) / f * 100 : null; };
+  var hv = pct(sr.hrv), fc = pct(sr.rhr), bb = pct(sr.bb);
+  if (hv === null && fc === null) return '';
+  var hD = hv !== null && hv <= -4, hU = hv !== null && hv >= 4, fU = fc !== null && fc > 3, fD = fc !== null && fc < -3, bU = bb !== null && bb >= 4;
+  var sem = sr.sem || [], n = sem.length, carga = '', muitoBaixa = false, ritmo = '';
+  if (n >= 6) {
+    var ant = sem.slice(n - 6, n - 2).filter(function (v) { return v != null; }), m = ant.length ? ant.reduce(function (t, v) { return t + v; }, 0) / ant.length : 0;
+    if (m > 0) {
+      var r = (sem[n - 2] || 0) / m;
+      carga = r >= 1.2 ? 'alta' : (r <= 0.8 ? 'baixa' : 'igual'); muitoBaixa = r <= 0.35;
+      var dd = new Date().getDay() || 7;
+      if (dd >= 3) { var rp = (sem[n - 1] || 0) / (m * dd / 7); ritmo = rp >= 1.2 ? 'acima' : (rp < 0.7 ? 'abaixo' : 'no ritmo'); }
+    }
+  }
+  var t = '', ttl = 'Leitura cruzada';
+  if (carga === 'alta' && hD && fU) t = 'A sua última semana de treino foi pesada e o HRV caiu junto com a frequência cardíaca de repouso mais alta. Isso é esperado pela carga. Faça o treino como planejado. Só reduza o volume ou troque por um regenerativo se estiver se sentindo muito cansado.';
+  else if (carga === 'alta' && hU && !fU) t = 'Você treinou mais forte na última semana e o corpo está absorvendo bem a carga: o HRV subiu e a frequência cardíaca de repouso ficou estável ou caiu. Pode seguir o plano.';
+  else if (muitoBaixa && hU && fD && bU) t = 'A sua carga está muito baixa. Os sinais de recuperação estão ótimos, mas por muito tempo assim você pode perder condicionamento. Volte a treinar com regularidade, no ritmo que o plano pede.';
+  else if (carga === 'baixa' && hU && !fU) t = 'A sua última semana foi mais leve e o HRV subiu, com a frequência cardíaca de repouso estável. Boa absorção. Mantenha a constância nos próximos treinos.';
+  else if ((carga === 'baixa' || carga === 'igual') && hD) t = 'O HRV caiu e a sua carga de treino não explica isso. Reduza o volume e a intensidade nos próximos treinos (ou troque por um regenerativo), priorize o sono e avise o seu professor como você está.';
+  else if (hD && fU) t = 'O HRV caiu e a frequência cardíaca de repouso subiu. Priorize o sono, reduza a intensidade se estiver cansado e avise o seu professor.';
+  else if (hU && !fU) t = 'Os seus sinais de recuperação estão melhorando. Siga o plano.';
+  else t = 'Os seus sinais estão estáveis. Siga o plano e cuide do sono.';
+  if (ritmo === 'abaixo') t += ' Nesta semana você treinou menos do que o esperado até agora.';
+  else if (ritmo === 'acima') t += ' Nesta semana você está treinando acima do esperado até agora.';
+  t += ' Antes de mudar qualquer treino, fale com o seu professor. Como você está se sentindo?';
+  return '<div class="card" style="border-left:3px solid var(--cyan)"><div class="eyebrow">' + ttl + atlQ('ajuste') + '</div><div class="small" style="line-height:1.5">' + esc(t) + '</div></div>';
+}
 function atlSaudeGraficos(d) {
   var S2 = d.serie && d.serie.tem ? d.serie : null, sr = S2 ? S2.serie : null;
   if (!sr || !sr.d) return atlSaudeSemanal(d);
-  var b = sr.base || {}, h = '';
+  var b = sr.base || {}, h = atlRecom(sr, S2) + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">';
   [['HRV (ms)', 'hrv', 'hrv', b.hrv, 'var(--cyan)', true], ['Frequência cardíaca de repouso (bpm)', 'rhr', 'fcr', b.rhr, '#ff8a3d', false], ['Energia: Body Battery máximo', 'bb', 'bb', b.bb, '#3ddc84', true]].concat(sr.sono ? [['Sono (horas por noite)', 'sono', 'sono', b.sono, '#6ea8ff', true]] : []).filter(function (c) { return (sr[c[1]] || []).some(function (v) { return v != null; }); }).forEach(function (c) {
     var t = saTend(sr[c[1]], c[5]);
     h += atlGrafBox(c[0], c[2], t, saGraf(c[0], sr, c[1], c[3], c[4]), atlLeit(c[1], t));
   });
   if (sr.sem && sr.sem.length) {
     var n2 = sr.sem.length, comp = sr.sem[n2 - 2], bs = b.sem, pc = (comp != null && bs) ? Math.round((comp - bs) / bs * 100) : null;
-    h += '<div class="card"><div style="font-size:.9rem;font-weight:700">Carga de treino: TSS por semana' + atlQ('tss') + '</div><div style="font-size:.8rem;font-weight:600">Última semana completa (' + esc((sr.semL || [])[n2 - 2] || '') + '): ' + Math.round(comp || 0) + (pc !== null ? ' (' + (pc >= 0 ? '+' : '') + pc + '% em relação à média, ' + Math.round(bs) + ')' : '') + '. Semana atual: ' + Math.round(sr.sem[n2 - 1] || 0) + '.</div>' + saGrafSem(sr) +
+    h += '<div class="card" style="padding:10px"><div style="font-size:.9rem;font-weight:700">Carga de treino: TSS por semana' + atlQ('tss') + '</div><div style="font-size:.8rem;font-weight:600">Última semana completa (' + esc((sr.semL || [])[n2 - 2] || '') + '): ' + Math.round(comp || 0) + (pc !== null ? ' (' + (pc >= 0 ? '+' : '') + pc + '% em relação à média, ' + Math.round(bs) + ')' : '') + '. Semana atual: ' + Math.round(sr.sem[n2 - 1] || 0) + '.</div><div style="max-width:290px;margin:0 auto">' + saGrafSem(sr) + '</div>' +
       '<div class="small" style="margin-top:6px;padding:6px 8px;border-left:3px solid var(--cyan)"><b>Leitura:</b> ' + (pc === null ? 'Ainda não há média para comparar.' : (pc > 20 ? 'A última semana foi bem mais pesada do que a sua média. É normal sentir cansaço e ver o HRV cair um pouco. Durma bem.' : (pc < -20 ? 'A última semana foi bem mais leve do que a sua média. Boa para recuperar.' : 'A última semana ficou perto da sua média.'))) + '</div></div>';
   }
   if (sr.tempTem && !sr.tempSem && (sr.temp || []).some(function (v) { return v != null; })) {
     var tt = saTend(sr.temp, null);
     h += atlGrafBox('Temperatura do treino (°C): média do dia', 'temp', tt, saGraf('Temperatura do treino', { d: sr.d, temp: sr.temp, tempD: [] }, 'temp', null, '#ff6b9d'), 'Dia sem ponto: sem treino ou sem leitura de temperatura. Em dia quente, a frequência cardíaca sobe e o ritmo cai; guie-se pelo esforço.');
   }
+  h += '</div>';
   if (S2.leitura) {
     var forte = S2.leitura === 'Sem explicação pela carga';
     h += '<div class="card" style="border-left:3px solid ' + (forte ? '#ff5a5a' : 'var(--cyan)') + '"><b>Leitura geral:</b> <span class="small">' + (forte ? 'Os seus sinais de recuperação estão piores do que a sua carga de treino explicaria. Cuide do sono, do estresse e da alimentação e converse com o seu professor.' : 'Os seus sinais de recuperação estão compatíveis com a sua carga de treino recente.') + '</span></div>';
