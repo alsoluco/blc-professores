@@ -5596,26 +5596,60 @@ function cgDados(ca) {
   ca._p = out; return out;
 }
 function cgFaixa(tsb) {
-  if (tsb > 20) return ['Adaptado', '#6ea8ff'];
-  if (tsb > 5) return ['Descansado', '#3ddc84'];
-  if (tsb > -10) return ['Mantendo', '#9aa0a6'];
-  if (tsb > -30) return ['Evoluindo', '#ff8a3d'];
+  if (tsb > 20) return ['Adaptado', '#ffd54a'];
+  if (tsb > 5) return ['Descansado', '#4fc3f7'];
+  if (tsb > -10) return ['Mantendo', '#9e9e9e'];
+  if (tsb > -30) return ['Evoluindo', '#66bb6a'];
   return ['Alto risco', '#ff5a5a'];
 }
 function cgDia(ini, i) { var d = new Date(ini + 'T12:00:00'); d.setDate(d.getDate() + i); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2); }
 function cgFmt(x, n) { return (Math.round(x * Math.pow(10, n || 0)) / Math.pow(10, n || 0)).toString().replace('.', ','); }
 function cgAcwrCor(v) { return v == null ? 'currentColor' : v > 1.5 ? '#ff5a5a' : v > 1.3 ? '#ff8a3d' : v >= 0.8 ? '#3ddc84' : '#6ea8ff'; }
+var CGS = null;
 function cgGrafico(s) {
-  var n = s.ctl.length, W = 340, H = 190, L = 30, R = 10, T = 12, B = 22, mx = 5, mn = 0;
-  s.ctl.concat(s.atl).forEach(function (v) { if (v > mx) mx = v; });
-  mx = Math.ceil(mx * 1.1 / 10) * 10;
-  var X = function (i) { return L + i * (W - L - R) / (n - 1); }, Y = function (v) { return T + (mx - v) * (H - T - B) / (mx - mn); };
-  var g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Condicionamento e fadiga" style="display:block;overflow:visible">';
-  [0, 0.5, 1].forEach(function (f) { var v = mx * f; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="currentColor" opacity=".15"/><text x="' + (L - 4) + '" y="' + (Y(v) + 3).toFixed(1) + '" font-size="9" text-anchor="end" fill="currentColor" opacity=".7">' + Math.round(v) + '</text>'; });
-  var path = function (a) { return a.map(function (v, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join(' '); };
-  g += '<path d="' + path(s.atl) + '" fill="none" stroke="#ff6fa8" stroke-width="2" stroke-linejoin="round"/><path d="' + path(s.ctl) + '" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linejoin="round"/>';
-  [0, 14, 28, 41].forEach(function (i) { g += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" text-anchor="middle" fill="currentColor" opacity=".7">' + cgDia(s.ini, i) + '</text>'; });
+  CGS = s;
+  var n = s.ctl.length, W = 340, L = 30, R = 62, pw = W - L - R, T1 = 8, H1 = 120, T2 = 166, H2 = 130, H = T2 + H2 + 22;
+  var X = function (i) { return L + i * pw / (n - 1); };
+  var tb = s.tsb, mn = Math.min.apply(null, tb), mx = Math.max.apply(null, tb);
+  var y0 = Math.min(-40, Math.floor(mn / 5) * 5 - 5), y1 = Math.max(30, Math.ceil(mx / 5) * 5 + 5);
+  var Y1 = function (v) { return T1 + (y1 - v) * H1 / (y1 - y0); }, Y2 = function (v) { return T2 + (2.05 - v) * H2 / 2.05; };
+  var f1 = function (v) { return v.toFixed(1); };
+  var g = '<svg id="cgSvg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Estado físico e ACWR" style="display:block;overflow:visible;font-family:inherit">';
+  [[y1, 20, '#c9a227', .3], [20, 5, '#2f7fc4', .3], [5, -10, '#8a8a99', .22], [-10, -30, '#2e9e5b', .3], [-30, y0, '#d64550', .3]].forEach(function (b) { g += '<rect x="' + L + '" y="' + f1(Y1(b[0])) + '" width="' + pw + '" height="' + f1(Y1(b[1]) - Y1(b[0])) + '" fill="' + b[2] + '" fill-opacity="' + b[3] + '"/>'; });
+  [[20, 'Adaptado', '#ffd54a', (y1 + 20) / 2], [5, 'Descansado', '#4fc3f7', 12.5], [-10, 'Mantendo', '#b0b0bd', -2.5], [-30, 'Evoluindo', '#66bb6a', -20], [y0, 'Alto risco', '#ff5252', (y0 - 30) / 2]].forEach(function (z) { g += '<text x="' + (L + pw + 6) + '" y="' + f1(Y1(z[3]) + 3) + '" font-size="8.5" fill="' + z[2] + '">' + z[1] + '</text>'; });
+  [20, 5, -10, -30].forEach(function (v) { g += '<line x1="' + (L - 3) + '" x2="' + L + '" y1="' + f1(Y1(v)) + '" y2="' + f1(Y1(v)) + '" stroke="currentColor" opacity=".4"/><text x="' + (L - 5) + '" y="' + f1(Y1(v) + 3) + '" font-size="8.5" text-anchor="end" fill="currentColor" opacity=".75">' + v + '</text>'; });
+  g += '<text x="8" y="' + f1(T1 + H1 / 2) + '" font-size="8.5" fill="currentColor" opacity=".7" transform="rotate(-90 8 ' + f1(T1 + H1 / 2) + ')" text-anchor="middle">Estado Físico</text>';
+  var i;
+  for (i = 1; i < n; i++) g += '<line x1="' + f1(X(i - 1)) + '" y1="' + f1(Y1(tb[i - 1])) + '" x2="' + f1(X(i)) + '" y2="' + f1(Y1(tb[i])) + '" stroke="' + cgFaixa(tb[i])[1] + '" stroke-width="2.1" stroke-linecap="round"/>';
+  g += '<circle cx="' + f1(X(n - 1)) + '" cy="' + f1(Y1(tb[n - 1])) + '" r="2.8" fill="' + cgFaixa(tb[n - 1])[1] + '"/>';
+  g += '<text x="' + (L + pw / 2) + '" y="' + (T2 - 8) + '" font-size="9" text-anchor="middle" fill="currentColor" opacity=".8">Acute/chronic load ratio</text>';
+  [[2.05, 1.5, '#d64550', .28], [1.5, 1.3, '#e8833a', .32], [1.3, .8, '#2e9e5b', .3], [.8, 0, '#2f7fc4', .26]].forEach(function (b) { g += '<rect x="' + L + '" y="' + f1(Y2(b[0])) + '" width="' + pw + '" height="' + f1(Y2(b[1]) - Y2(b[0])) + '" fill="' + b[2] + '" fill-opacity="' + b[3] + '"/>'; });
+  [[1.75, 'Very high', '#ff6b6b'], [1.4, 'High', '#ff9a3d'], [1.05, 'Optimal', '#3ddc84'], [.12, 'Low', '#6ea8ff']].forEach(function (z) { g += '<text x="' + (L + 4) + '" y="' + f1(Y2(z[0]) + 3) + '" font-size="8.5" fill="' + z[2] + '">' + z[1] + '</text>'; });
+  [0, .4, .8, 1.2, 1.6, 2].forEach(function (v) { g += '<line x1="' + (L - 3) + '" x2="' + L + '" y1="' + f1(Y2(v)) + '" y2="' + f1(Y2(v)) + '" stroke="currentColor" opacity=".4"/><text x="' + (L - 5) + '" y="' + f1(Y2(v) + 3) + '" font-size="8.5" text-anchor="end" fill="currentColor" opacity=".75">' + v.toFixed(1) + '</text>'; });
+  g += '<text x="8" y="' + f1(T2 + H2 / 2) + '" font-size="8.5" fill="currentColor" opacity=".7" transform="rotate(-90 8 ' + f1(T2 + H2 / 2) + ')" text-anchor="middle">ACWR</text>';
+  var d = '', last = null;
+  for (i = 0; i < n; i++) { var v = s.acwr[i]; if (v == null) { last = null; continue; } d += (last == null ? 'M' : 'L') + f1(X(i)) + ' ' + f1(Y2(Math.min(v, 2.05))); last = v; }
+  var al = s.acwr[n - 1];
+  if (al != null) g += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + f1(Y2(al)) + '" y2="' + f1(Y2(al)) + '" stroke="currentColor" opacity=".45" stroke-width=".7"/>';
+  g += '<path d="' + d + '" fill="none" stroke="#5fd0ff" stroke-width="1.8" stroke-linejoin="round"/>';
+  var ks = []; for (i = 0; i < n; i += 7) ks.push(i); if (n - 1 - ks[ks.length - 1] >= 4) ks.push(n - 1);
+  ks.forEach(function (k) { g += '<text x="' + f1(X(k)) + '" y="' + (H - 6) + '" font-size="8.5" text-anchor="middle" fill="currentColor" opacity=".75">' + cgDia(s.ini, k) + '</text>'; });
+  g += '<line id="cgCur" x1="0" x2="0" y1="' + T1 + '" y2="' + (T2 + H2) + '" stroke="currentColor" stroke-opacity=".6" style="display:none"/>' +
+    '<g id="cgTip" style="display:none"><rect id="cgTipR" x="0" y="' + (T2 + H2 - 48) + '" width="126" height="42" rx="5" fill="#262538" fill-opacity=".94" stroke="#55556e"/>' +
+    '<text id="cgT1" x="0" y="' + (T2 + H2 - 34) + '" font-size="8.5" fill="#f1f1f6" font-weight="700"></text><text id="cgT2" x="0" y="' + (T2 + H2 - 22) + '" font-size="8.5" fill="#d8d8e4"></text><text id="cgT3" x="0" y="' + (T2 + H2 - 10) + '" font-size="8.5" fill="#d8d8e4"></text></g>' +
+    '<rect x="' + L + '" y="' + T1 + '" width="' + pw + '" height="' + (T2 + H2 - T1) + '" fill="transparent" style="touch-action:pan-y;cursor:crosshair" onpointermove="cgMove(event)" onpointerdown="cgMove(event)"/>';
   return g + '</svg>';
+}
+function cgMove(ev) {
+  var s = CGS, sv = document.getElementById('cgSvg'); if (!s || !sv) return;
+  var r = sv.getBoundingClientRect(), n = s.ctl.length, pw = 248, x = (ev.clientX - r.left) * 340 / r.width;
+  var i = Math.round((x - 30) / pw * (n - 1)); i = Math.max(0, Math.min(n - 1, i));
+  var cx = 30 + i * pw / (n - 1), tx = cx > 30 + pw / 2 ? cx - 132 : cx + 6, set = function (id, k, v) { var e = document.getElementById(id); if (e) e.setAttribute(k, v); }, txt = function (id, t) { var e = document.getElementById(id); if (e) e.textContent = t; };
+  set('cgCur', 'x1', cx); set('cgCur', 'x2', cx); document.getElementById('cgCur').style.display = ''; document.getElementById('cgTip').style.display = '';
+  set('cgTipR', 'x', tx); ['cgT1', 'cgT2', 'cgT3'].forEach(function (id) { set(id, 'x', tx + 6); });
+  txt('cgT1', cgDia(s.ini, i) + ' · TSS ' + Math.round(s.tss[i] || 0));
+  txt('cgT2', 'Forma ' + cgFmt(s.ctl[i] - s.atl[i], 0) + ' · ACWR ' + (s.acwr[i] == null ? '–' : cgFmt(s.acwr[i], 2)));
+  txt('cgT3', 'Cond. ' + cgFmt(s.ctl[i], 0) + ' · Fadiga ' + cgFmt(s.atl[i], 0));
 }
 function atlCargaCard(d) {
   var ca = d.carga; if (!ca) return '';
@@ -5627,7 +5661,7 @@ function atlCargaCard(d) {
   if (!(ct > 0.5 || at > 0.5)) return h + '<div class="muted small">Sem treino registrado nesta modalidade nas últimas 6 semanas.</div></div>';
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0"><div><div class="small muted">Condicionamento</div><div style="font-size:1.4rem;font-weight:700;color:#6ea8ff">' + cgFmt(ct, 0) + '</div></div><div><div class="small muted">Fadiga</div><div style="font-size:1.4rem;font-weight:700;color:#ff6fa8">' + cgFmt(at, 0) + '</div></div><div><div class="small muted">Forma</div><div style="font-size:1.4rem;font-weight:700">' + cgFmt(ct - at, 0) + '</div></div><div><div class="small muted">ACWR</div><div style="font-size:1.4rem;font-weight:700;color:' + cgAcwrCor(ac) + '">' + (ac == null ? '–' : cgFmt(ac, 2)) + '</div></div></div>' +
     '<div style="margin-bottom:6px"><span class="tag" style="border-color:' + fx[1] + ';color:' + fx[1] + '">' + fx[0] + '</span></div>' + cgGrafico(s) +
-    '<div class="small" style="margin-top:4px"><span style="color:#6ea8ff">■</span> condicionamento <span style="color:#ff6fa8">■</span> fadiga · 6 semanas até ' + cgDia(s.ini, n) + '</div>';
+    '<div class="small muted" style="margin-top:4px">Forma = condicionamento − fadiga. ACWR = fadiga ÷ condicionamento. 6 semanas até ' + cgDia(s.ini, n) + '. Toque no gráfico para ver cada dia.</div>';
   var ws = [], j; for (j = n; j >= 6 && ws.length < 6; j -= 7) ws.push(j); ws.reverse();
   h += '<div style="overflow-x:auto;margin-top:10px"><table class="small" style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Semana até</th><th>TSS</th><th>ACWR Total</th><th>Nat.</th><th>Bike</th><th>Corr.</th></tr>' + ws.map(function (i) {
     var ts = 0, q; for (q = i - 6; q <= i; q++) ts += s.tss[q] || 0;
@@ -5636,7 +5670,7 @@ function atlCargaCard(d) {
   }).join('') + '</table></div><div class="small muted" style="margin-top:4px">* até hoje. TSS da modalidade escolhida; ACWR = fadiga ÷ condicionamento, ao fim da semana. Atualizado em ' + esc(ca.em || '') + '.</div>';
   var RT = { SD: 'sem TSS/IF', CF: 'TSS não fecha com o IF', IF: 'IF acima de 1,10', T2: 'TSS acima de 250', PL: 'TSS bem acima do planejado' }, MN = { N: 'Natação', B: 'Bike', C: 'Corrida' };
   var al = D.al.slice(-8).reverse();
-  if (al.length) h += '<div style="margin-top:10px"><div class="eyebrow">Alertas de TSS e IF' + atlQ('tssalerta') + '</div>' + al.map(function (a) { return '<div class="small" style="margin:4px 0;padding:4px 8px;border-left:3px solid #ff8a3d">' + esc(a.d.slice(3) + '/' + a.d.slice(0, 2)) + ' · ' + esc(MN[a.m] || a.m) + ' · ' + esc(a.t.trim()) + '<br><span class="muted">TSS ' + Math.round(a.tss) + (a.iff ? ' · IF ' + cgFmt(a.iff, 2) : '') + (a.pl ? ' · planejado ' + Math.round(a.pl) : '') + ' · ' + a.c.map(function (c) { return RT[c] || c; }).join(', ') + '</span></div>'; }).join('') + '</div>';
+  if (AT.prev && al.length) h += '<div style="margin-top:10px"><div class="eyebrow">Alertas de TSS e IF · só para professores</div>' + al.map(function (a) { return '<div class="small" style="margin:4px 0;padding:4px 8px;border-left:3px solid #ff8a3d">' + esc(a.d.slice(3) + '/' + a.d.slice(0, 2)) + ' · ' + esc(MN[a.m] || a.m) + ' · ' + esc(a.t.trim()) + '<br><span class="muted">TSS ' + Math.round(a.tss) + (a.iff ? ' · IF ' + cgFmt(a.iff, 2) : '') + (a.pl ? ' · planejado ' + Math.round(a.pl) : '') + ' · ' + a.c.map(function (c) { return RT[c] || c; }).join(', ') + '</span></div>'; }).join('') + '</div>';
   return h + '</div>';
 }
 /* ---- Feedback e dúvidas ---- */
