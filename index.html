@@ -5668,10 +5668,19 @@ function atlCargaCard(d) {
     var cel = function (kk) { var z = D[kk], v = z ? z.acwr[i] : null; return '<td style="text-align:center;color:' + cgAcwrCor(v) + ';font-weight:700">' + (v == null ? '–' : cgFmt(v, 2)) + '</td>'; };
     return '<tr style="border-top:1px solid var(--line)"><td>' + cgDia(s.ini, i) + (i === n ? '*' : '') + '</td><td style="text-align:center">' + Math.round(ts) + '</td>' + cel('t') + cel('n') + cel('b') + cel('c') + '</tr>';
   }).join('') + '</table></div><div class="small muted" style="margin-top:4px">* até hoje. TSS da modalidade escolhida; ACWR = fadiga ÷ condicionamento, ao fim da semana. Atualizado em ' + esc(ca.em || '') + '.</div>';
+  return h + '</div>';
+}
+/* alertas de TSS e IF: só professores (ficha do atleta) */
+function cgAlertasHtml(ca) {
+  var D; try { D = cgDados(ca); } catch (e) { return ''; }
   var RT = { SD: 'sem TSS/IF', CF: 'TSS não fecha com o IF', IF: 'IF acima de 1,10', T2: 'TSS acima de 250', PL: 'TSS bem acima do planejado' }, MN = { N: 'Natação', B: 'Bike', C: 'Corrida' };
   var al = D.al.slice(-8).reverse();
-  if (AT.prev && al.length) h += '<div style="margin-top:10px"><div class="eyebrow">Alertas de TSS e IF · só para professores</div>' + al.map(function (a) { return '<div class="small" style="margin:4px 0;padding:4px 8px;border-left:3px solid #ff8a3d">' + esc(a.d.slice(3) + '/' + a.d.slice(0, 2)) + ' · ' + esc(MN[a.m] || a.m) + ' · ' + esc(a.t.trim()) + '<br><span class="muted">TSS ' + Math.round(a.tss) + (a.iff ? ' · IF ' + cgFmt(a.iff, 2) : '') + (a.pl ? ' · planejado ' + Math.round(a.pl) : '') + ' · ' + a.c.map(function (c) { return RT[c] || c; }).join(', ') + '</span></div>'; }).join('') + '</div>';
-  return h + '</div>';
+  if (!al.length) return '<div class="small muted">Nenhum alerta de TSS ou IF nas últimas semanas.</div>';
+  return al.map(function (a) { return '<div class="small" style="margin:4px 0;padding:4px 8px;border-left:3px solid #ff8a3d">' + esc(a.d.slice(3) + '/' + a.d.slice(0, 2)) + ' · ' + esc(MN[a.m] || a.m) + ' · ' + esc(a.t.trim()) + '<br><span class="muted">TSS ' + Math.round(a.tss) + (a.iff ? ' · IF ' + cgFmt(a.iff, 2) : '') + (a.pl ? ' · planejado ' + Math.round(a.pl) : '') + ' · ' + a.c.map(function (c) { return RT[c] || c; }).join(', ') + '</span></div>'; }).join('');
+}
+function atlAlertasFicha(tp) {
+  var b = $('atlAlBox'); if (!b) return; b.innerHTML = '<div class="spin">Carregando…</div>';
+  call('atlResumo', { tp: tp }).then(function (r) { b.innerHTML = r.carga ? cgAlertasHtml(r.carga) : '<div class="small muted">Ainda sem dados de carga para este atleta.</div>'; }).catch(function (e) { b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 /* ---- Feedback e dúvidas ---- */
 function atlFbTela(d) {
@@ -5753,6 +5762,7 @@ function atlFichaCarrega(id) {
       '<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm' + (r.ativo ? '' : ' btn-green') + '" onclick="atlFichaToggle(\'' + esc(id) + '\',' + (!r.ativo) + ')">' + (r.ativo ? 'Bloquear acesso' : 'Liberar acesso ao app do atleta') + '</button>' +
       (r.tp ? '<button type="button" class="btn btn-sm" onclick="atlVerTp(\'' + esc(r.tp) + '\',\'' + esc(r.nome) + '\')">Ver como atleta</button>' : '') + '</div>' +
       (r.tp ? '<div style="border-top:1px solid var(--line);padding-top:10px"><label for="atlMod">Modalidade que o atleta pratica (aparece no app dele)</label><div class="row" style="gap:6px;flex-wrap:wrap"><select id="atlMod">' + (r.modalidades || []).map(function (m) { return '<option' + (m === r.modalidade ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-sm" onclick="atlModSalva(\'' + esc(r.tp) + '\')">Salvar modalidade</button></div></div>' : '');
+    if (r.tp) b.insertAdjacentHTML('beforeend', '<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><div class="eyebrow">Alertas de TSS e IF · só professores</div><button type="button" class="btn btn-sm" onclick="atlAlertasFicha(\'' + esc(r.tp) + '\')">Ver alertas</button><div id="atlAlBox"></div></div>');
   }).catch(function () { var b = $('atlFichaBox'); if (b) b.style.display = 'none'; });
 }
 function atlModSalva(tp) { call('atlPerfilSet', { tp: tp, modalidade: $('atlMod').value }).then(function (r) { aviso('Modalidade salva: ' + r.modalidade + '.'); }).catch(function (e) { aviso(e.message); }); }
