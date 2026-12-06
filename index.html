@@ -5532,7 +5532,10 @@ function atlLegSem(sem) {
     sem.forEach(function (x) { var v = x[l[1]] || 0; h += '<td style="' + td + '">' + (v > 0 ? '<b style="color:' + l[2] + '">' + hm(v) + '</b>' : '<span class="muted">–</span>') + '</td>'; });
     h += '</tr>';
   });
-  return h + '</table></div>';
+  h += '<tr style="border-top:1px solid var(--line)"><td style="padding:3px 4px;text-align:left;white-space:nowrap;font-weight:700">Triatlo</td>';
+  sem.forEach(function (x) { var v = (x.natH || 0) + (x.bikH || 0) + (x.corH || 0); h += '<td style="' + td + '">' + (v > 0 ? '<b>' + hm(v) + '</b>' : '<span class="muted">–</span>') + '</td>'; });
+  h += '</tr>';
+  return h + '</table></div><div class="small muted">Triatlo = natação + bike + corrida (sem "outros").</div>';
 }
 function atlTabSem(d, sem) {
   var pvm = {}; ((d.resumo && d.resumo.sem) || []).forEach(function (w) { if (w && w.ini) pvm[w.ini] = fbSemPv(w); });
