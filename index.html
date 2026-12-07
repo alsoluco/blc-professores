@@ -5590,7 +5590,7 @@ function atlLegSem(sem) {
   var hm = function (hh) { var m = Math.round(hh * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); };
   var td = 'padding:3px 4px;text-align:center;white-space:nowrap';
   var h = '<div style="overflow-x:auto;margin:4px 0 6px"><table style="width:100%;border-collapse:collapse;font-size:.76rem"><tr><th style="' + td + '"></th>';
-  sem.forEach(function (x) { h += '<th style="' + td + ';font-weight:600" class="muted">' + String(x.sem || '').slice(8, 10) + '/' + String(x.sem || '').slice(5, 7) + '</th>'; });
+  sem.forEach(function (x) { h += '<th style="' + td + ';font-weight:600" class="muted">' + (x.med ? 'Média' : String(x.sem || '').slice(8, 10) + '/' + String(x.sem || '').slice(5, 7)) + '</th>'; });
   h += '</tr>';
   ls.forEach(function (l) {
     h += '<tr><td style="padding:3px 4px;text-align:left;white-space:nowrap;font-weight:700;color:' + l[2] + '">' + l[0] + '</td>';
@@ -5617,10 +5617,12 @@ function atlTabSem(d, sem) {
 function atlVolume6(d) {
   var sem = (d.semanas6 && d.semanas6.length ? d.semanas6 : d.semanas) || [];
   if (!sem.length) return '';
-  var rot = sem.map(function (x) { return x.sem.slice(8, 10) + '/' + x.sem.slice(5, 7); });
+  var md = { med: true }; ['corH', 'bikH', 'natH', 'outH'].forEach(function (k) { md[k] = sem.reduce(function (a, x) { return a + (x[k] || 0); }, 0) / sem.length; });
+  var sem2 = [md].concat(sem);
+  var rot = sem2.map(function (x) { return x.med ? 'Média' : x.sem.slice(8, 10) + '/' + x.sem.slice(5, 7); });
   var h1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ',') + ' h'; };
-  var ser = [{ v: sem.map(function (x) { return x.corH; }), cor: '#3ddc84' }, { v: sem.map(function (x) { return x.bikH; }), cor: '#ff8a3d' }, { v: sem.map(function (x) { return x.natH; }), cor: '#6ea8ff' }, { v: sem.map(function (x) { return x.outH; }), cor: '#9aa0a6' }];
-  var h = '<div class="card"><div class="eyebrow">Horas de treino por semana' + atlQ('resumo') + '</div><div class="small" style="margin:4px 0"><span style="color:#3ddc84">■</span> corrida <span style="color:#ff8a3d">■</span> bike <span style="color:#6ea8ff">■</span> natação <span style="color:#9aa0a6">■</span> outros</div>' + frBarras(rot, ser, h1, 'Horas por semana') + atlLegSem(sem) + '<div class="small muted">A última barra é a semana em andamento, por isso tende a ficar menor.</div></div>';
+  var ser = [{ v: sem2.map(function (x) { return x.corH; }), cor: '#3ddc84' }, { v: sem2.map(function (x) { return x.bikH; }), cor: '#ff8a3d' }, { v: sem2.map(function (x) { return x.natH; }), cor: '#6ea8ff' }, { v: sem2.map(function (x) { return x.outH; }), cor: '#9aa0a6' }];
+  var h = '<div class="card"><div class="eyebrow">Horas de treino por semana' + atlQ('resumo') + '</div><div class="small" style="margin:4px 0"><span style="color:#3ddc84">■</span> corrida <span style="color:#ff8a3d">■</span> bike <span style="color:#6ea8ff">■</span> natação <span style="color:#9aa0a6">■</span> outros</div>' + frBarras(rot, ser, h1, 'Horas por semana') + atlLegSem(sem2) + '<div class="small muted">Média = média das ' + sem.length + ' semanas mostradas (semana sem treino da modalidade conta como zero). A última barra é a semana em andamento, por isso tende a ficar menor.</div></div>';
   var sum = function (k) { var t = 0; sem.forEach(function (x) { t += x[k] || 0; }); return t; };
   var mods = [['Corrida', 'corH', 'corKm', 1], ['Bike', 'bikH', 'bikKm', 1], ['Natação', 'natH', 'natM', 1000], ['Outros', 'outH', null, 1]];
   var tot = sum('corH') + sum('bikH') + sum('natH') + sum('outH'), n = sem.length;
