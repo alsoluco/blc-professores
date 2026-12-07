@@ -3042,8 +3042,7 @@ function saZapEmail(i, ta, b) {
         return aviso(msg).then(depois);
       }).catch(function (e) {
         b.disabled = false;
-        var m2 = 'O e-mail NÃO foi enviado: ' + e.message + (temZap ? ' Toque no botão abaixo para abrir o WhatsApp.' : '');
-        if (temZap) return zapDlg(m2, 'https://wa.me/' + fn + '?text=' + encodeURIComponent(base), function () { return saudeReg(i, 'Enviada'); });
+        var m2 = 'O e-mail NÃO foi enviado: ' + e.message + ' O alerta continua na lista para você enviar de novo.';
         aviso(m2);
       });
     });
