@@ -3035,16 +3035,30 @@ function saZapEmail(i, ta, b) {
       var p = temEm ? call('saudeEmail', { id: x.id, texto: texto, teste: false, para: em }) : Promise.resolve(null);
       return p.then(function (r) {
         b.disabled = false;
-        if (temZap) { ta.value = zap; x.msg = zap; window.open('https://wa.me/' + fn + '?text=' + encodeURIComponent(zap), '_blank'); }
-        var msg = (temEm ? 'E-mail enviado para ' + r.para + '.' + (r.cc ? ' Cópia enviada ao Caio.' : '') + ' ' : 'Atleta sem e-mail: só o WhatsApp foi aberto. ') + (temZap ? 'WhatsApp aberto.' : 'Sem telefone: o WhatsApp não foi aberto.') + (nota ? ' ' + nota : '');
-        return aviso(msg).then(function () { if (!temEm && temZap) return saudeReg(i, 'Enviada'); return call('saudeAlertas', {}, true).then(function (rr) { SA.itens = rr.itens || []; saudeDesenha(); }); });
+        if (temZap) { ta.value = zap; x.msg = zap; }
+        var msg = (temEm ? 'E-mail enviado para ' + r.para + '.' + (r.cc ? ' Cópia enviada ao Caio.' : '') + ' ' : 'Atleta sem e-mail: só o WhatsApp será aberto. ') + (temZap ? 'Toque no botão abaixo para abrir o WhatsApp.' : 'Sem telefone: o WhatsApp não foi aberto.') + (nota ? ' ' + nota : '');
+        var depois = function () { if (!temEm && temZap) return saudeReg(i, 'Enviada'); return call('saudeAlertas', {}, true).then(function (rr) { SA.itens = rr.itens || []; saudeDesenha(); }); };
+        if (temZap) return zapDlg(msg, 'https://wa.me/' + fn + '?text=' + encodeURIComponent(zap), depois);
+        return aviso(msg).then(depois);
       }).catch(function (e) {
         b.disabled = false;
-        if (temZap) { window.open('https://wa.me/' + fn + '?text=' + encodeURIComponent(base), '_blank'); }
-        aviso('O e-mail NÃO foi enviado: ' + e.message + (temZap ? ' O WhatsApp foi aberto.' : '')).then(function () { if (temZap) saudeReg(i, 'Enviada'); });
+        var m2 = 'O e-mail NÃO foi enviado: ' + e.message + (temZap ? ' Toque no botão abaixo para abrir o WhatsApp.' : '');
+        if (temZap) return zapDlg(m2, 'https://wa.me/' + fn + '?text=' + encodeURIComponent(base), function () { return saudeReg(i, 'Enviada'); });
+        aviso(m2);
       });
     });
   };
+}
+/* Abre o WhatsApp num toque do usuário (no celular, window.open depois de uma chamada assíncrona é bloqueado). */
+function zapDlg(msg, url, depois) {
+  return new Promise(function (ok) {
+    var o = document.createElement('div'); o.className = 'ov';
+    o.innerHTML = '<div class="dlg" style="text-align:left"><p>' + esc(msg) + '</p><div class="row"><button class="btn btn-sm" id="zdN" type="button">Fechar</button><button class="btn btn-sm btn-green" id="zdY" type="button">Abrir WhatsApp</button></div></div>';
+    document.body.appendChild(o);
+    function fecha() { if (o.parentNode) o.parentNode.removeChild(o); }
+    o.querySelector('#zdN').onclick = function () { fecha(); ok(); };
+    o.querySelector('#zdY').onclick = function () { var w = window.open(url, '_blank'); if (!w) location.href = url; fecha(); ok(); };
+  }).then(function () { return depois && depois(); }).catch(function (e) { aviso(e.message); });
 }
 function saudeZap(i) {
   var x = SA.itens[i];
