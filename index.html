@@ -2702,8 +2702,12 @@ function fbRender(LN) {
       out.push('<div style="margin:14px 0 6px;padding:3px 0 3px 8px;border-left:4px solid ' + c + ';color:' + c + ';font-weight:700;letter-spacing:.08em;font-size:12px">' + e + '</div>'); return;
     }
     if ((m = D.exec(ln))) { out.push('<div style="padding:5px 0 3px;color:rgba(255,255,255,.92)"><span style="display:inline-block;padding:1px 8px;margin-right:6px;border-radius:5px;background:rgba(0,255,255,.16);border:1px solid rgba(0,255,255,.45);color:#2de6e6;font-weight:800">' + esc(m[1]) + '</span><b style="color:#5dff5d">' + esc(m[2]) + '</b>' + esc(m[3]) + '</div>'); return; }
-    if (/^\s+\+\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:var(--green)">✓ ' + esc(ln.replace(/^\s+\+\s/, '')) + '</div>'); return; }
-    if (/^\s+-\s/.test(ln)) { out.push('<div style="padding:1px 0 1px 18px;color:#ffb020">→ ' + esc(ln.replace(/^\s+-\s/, '')) + '</div>'); return; }
+    if (/^\s+[+-]\s/.test(ln)) {
+      var pos = /^\s+\+\s/.test(ln), corL = pos ? 'var(--green)' : '#ffb020', txL = ln.replace(/^\s+[+-]\s/, ''), ml = /^(O que (?:foi bom|pode melhorar|ajustar|foi bem)[^:]{0,20}:)\s*([\s\S]*)$/i.exec(txL);
+      if (ml) out.push('<div style="padding:1px 0 1px 18px;color:rgba(255,255,255,.92)"><span style="color:' + corL + '">' + (pos ? '✓ ' : '→ ') + esc(ml[1]) + '</span> ' + esc(ml[2]) + '</div>');
+      else out.push('<div style="padding:1px 0 1px 18px;color:' + corL + '">' + (pos ? '✓ ' : '→ ') + esc(txL) + '</div>');
+      return;
+    }
     if (/^O QUE /.test(sec) && /^[•-]\s/.test(ln)) {
       var tx = ln.slice(1).trim(), md = /^((?:Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{2}\/\d{2}),?\s*(.*?):\s*(["“].*)$/.exec(tx);
       if (md) out.push('<div style="margin:6px 0;line-height:1.5">• <b style="color:var(--cyan)">' + esc(md[1]) + '</b>, <span style="color:#fff">' + esc(md[2]) + ':</span> <span style="color:var(--green)">' + esc(md[3]) + '</span></div>');
