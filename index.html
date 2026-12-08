@@ -373,12 +373,13 @@ function carregaProvas(depois) {
 function menuAbre() {
   if ($('drw')) return;
   if (S.provas === undefined) carregaProvas(menuAtualiza);
-  if (/^(pal|gr|lg)$/.test(S.aba2 || '')) S.mnTp = true; if (/^(ale|lim|sau)$/.test(S.aba2 || '')) S.mnAl = true;
+  if (/^(pal|gr|lg)$/.test(S.aba2 || '')) S.mnTp = true; if (/^(ale|lim|sau)$/.test(S.aba2 || '')) S.mnAl = true; if (S.aba2 === 'pnl') S.mnPn = true;
   var o = document.createElement('div'); o.id = 'drw'; o.className = 'drw';
   document.body.appendChild(o);
   menuAtualiza();
 }
-function mnTog(k) { if (k === 'tp') S.mnTp = !S.mnTp; else S.mnAl = !S.mnAl; menuAtualiza(); }
+function mnTog(k) { if (k === 'tp') S.mnTp = !S.mnTp; else if (k === 'pn') S.mnPn = !S.mnPn; else S.mnAl = !S.mnAl; menuAtualiza(); }
+function pnIr(k) { S.aba2 = 'pnl'; painel(k); }
 function menuFecha() { var o = $('drw'); if (o) document.body.removeChild(o); }
 function menuAtualiza() {
   var o = $('drw'); if (!o) return;
@@ -400,7 +401,7 @@ function menuAtualiza() {
     it('🧠 Insights e condutas', 'insightsTela()', S.aba2 === 'ins') +
     (S.perfil === 'Admin' || S.email === 'caioluanfarias1903@gmail.com' ? it('Limiares dos atletas', 'lzTela()', S.aba2 === 'lz') : '') +
     (S.perfil !== 'Admin' ? it('Feedback dos atletas', 'fbTela()', S.aba2 === 'fb') : '') +
-    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + it('Painel', 'verPainel()', S.aba2 === 'pnl') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Visão do atleta', 'atlVer()', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
+    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + '<button type="button" class="dit' + (S.aba2 === 'pnl' ? ' on' : '') + '" onclick="mnTog(\'pn\')"><span>Painel</span><span>' + (S.mnPn ? '▴' : '▾') + '</span></button>' + (S.mnPn ? '<div style="padding-left:14px;display:flex;flex-direction:column;gap:2px">' + it('Histórico', "pnIr('hist')") + it('Engajamento', "pnIr('eng')") + it('Presença de professores', "pnIr('pres')") + it('Financeiro', "pnIr('fin')") + it('Professores', "pnIr('prof')") + '</div>' : '') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Visão do atleta', 'atlVer()', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
     '<div class="dsec">Conta</div><div class="small muted">' + esc(S.nome) + '</div>' + it('Sair', 'sair()', false) +
     '</nav>';
 }
