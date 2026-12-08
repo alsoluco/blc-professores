@@ -5185,7 +5185,7 @@ function atlTela() {
 function atlAba(a) { AT.aba = a; atlDesenha(); }
 function atlFinCarrega() {
   var d0 = AT.d;
-  call('atlFinanceiro', AT.prev ? { tp: AT.prev.tp } : {}).then(function (r) { if (AT.d !== d0) return; AT.fin = r; if (r && r.liberado) atlDesenha(); }).catch(function () {});
+  call('atlFinanceiro', AT.prev ? { tp: AT.prev.tp } : {}).then(function (r) { if (AT.d !== d0) return; AT.fin = r; if (r && (r.liberado || r.classe)) atlDesenha(); }).catch(function () {});
 }
 function atlFinCopia(i) {
   var l = AT.fin && AT.fin.links[i]; if (!l) return;
@@ -5227,16 +5227,47 @@ function atlGradeTela() {
   h += '<div class="card"><div class="eyebrow">Avisos</div><div class="small">Na semana de prova da equipe não há natação no domingo. O treino é na quinta anterior, em Copacabana (Posto 6), aberto a todos, com aviso durante a semana.</div><div class="small muted" style="margin-top:6px">O link do mapa abre o local de referência. Treinos podem mudar por chuva, mar ou feriado, e o seu professor avisa.</div></div>';
   return h;
 }
+/* v231: tipo de atleta (bolsista, inativo, trancado...) vem da aba FinIgnorar; o head coach classifica pelo botão */
+function atlFinClasseCard(f) {
+  var h = '';
+  if (f.classe) h += '<div class="card" style="border-color:var(--green)"><div class="eyebrow">Seu plano</div><h3>' + esc(f.classe) + '</h3>' + (/bolsista/i.test(f.classe) ? '<div class="small muted">Você é bolsista: não há mensalidade a pagar.</div>' : '') + '</div>';
+  if (f.admin) h += '<div class="card"><div class="small muted">Só você vê: ' + (f.classe ? 'tipo registrado: <b>' + esc(f.classe) + '</b>' : 'tipo de atleta não registrado') + '.</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn btn-sm" onclick="atlFinClasse()">Classificar tipo de atleta</button>' + (f.classe ? '<button type="button" class="btn btn-sm" onclick="atlFinDesclass()">Desfazer</button>' : '') + '</div></div>';
+  return h;
+}
+function atlFinClasse() {
+  var f = AT.fin; if (!f || !f.nome) { aviso('Nome do atleta não encontrado.'); return; }
+  var op = ['Bolsista', 'Inativo (saiu da equipe)', 'Trancado', 'Pago em dinheiro', 'Pagamento bimestral', 'Pagamento trimestral', 'Pagamento semestral'];
+  var o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = '<div class="dlg"><p><b>' + esc(f.nome) + '</b><br>Que tipo de atleta é? Fica registrado e aparece aqui e nas listas do Financeiro.</p>' +
+    op.map(function (t, k) { return '<button type="button" class="btn" style="width:100%;margin-bottom:6px" data-k="' + k + '">' + esc(t) + '</button>'; }).join('') +
+    '<input id="fcm" type="text" placeholder="Outro motivo (escreva e toque em Outro)">' +
+    '<div class="row"><button type="button" class="btn btn-sm" id="fcn">Cancelar</button><button type="button" class="btn btn-sm btn-green" id="fco">Outro</button></div></div>';
+  document.body.appendChild(o);
+  function fim() { if (o.parentNode) o.parentNode.removeChild(o); }
+  function grava(m) { fim(); call('finIgnorar', { nome: f.nome, motivo: m }).then(function () { atlFinCarrega(); aviso('Tipo registrado.'); }).catch(function (e) { aviso(e.message); }); }
+  Array.prototype.forEach.call(o.querySelectorAll('[data-k]'), function (bt) { bt.onclick = function () { grava(op[+bt.getAttribute('data-k')]); }; });
+  o.querySelector('#fcn').onclick = fim;
+  o.querySelector('#fco').onclick = function () { var t = (o.querySelector('#fcm').value || '').trim(); if (!t) { aviso('Escreva o motivo.'); return; } grava('Outro: ' + t); };
+}
+function atlFinDesclass() {
+  var f = AT.fin; if (!f || !f.nome) return;
+  dlg('Desfazer a classificação de ' + f.nome + ' (' + f.classe + ')?').then(function (ok) {
+    if (!ok) return;
+    call('finDesignorar', { nome: f.nome }).then(function () { atlFinCarrega(); aviso('Classificação desfeita.'); }).catch(function (e) { aviso(e.message); });
+  });
+}
 function atlFinTela(f) {
-  if (!f || !f.liberado) return '<div class="card"><div class="muted small">Seu financeiro ainda não está disponível aqui. Fale com o seu professor.</div></div>';
-  var h = '<div class="eyebrow" style="margin-top:6px">Para pagar</div>';
+  if (!f || (!f.liberado && !f.classe)) return '<div class="card"><div class="muted small">Seu financeiro ainda não está disponível aqui. Fale com o seu professor.</div></div>';
+  if (!f.liberado) return atlFinClasseCard(f);
+  var h = atlFinClasseCard(f) + '<div class="eyebrow" style="margin-top:6px">Para pagar</div>';
   if (f.diag) h += '<div class="small muted" style="border:1px dashed var(--line);padding:6px 8px;margin:4px 0">Só você vê: ' + f.diag.cadastros + ' cadastro(s) no Asaas' + (f.diag.porCpf ? ' (inclui os de mesmo CPF)' : '') + ' · ' + f.diag.lidos + ' pagamento(s) lidos · o mais antigo vence em ' + esc(f.diag.maisAntigo || 'nenhum') + '.</div>';
   if (f.links.length) h += f.links.map(function (l, i) {
     return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3>' + finMoeda(l.valor) + '</h3><span class="tag' + (l.status === 'OVERDUE' ? '' : ' g') + '">' + esc(l.mes) + '</span></div>' +
-      '<div class="small muted">Vencimento ' + esc(l.vencTxt) + (l.desc ? ' · ' + esc(l.desc) : '') + (l.status === 'OVERDUE' ? ' · vencida' : '') + '</div>' +
+      '<div class="small"><b>Vencimento ' + esc(l.vencTxt) + '</b>' + (l.status === 'OVERDUE' ? ' · <span style="color:var(--red,#d92b2b)">vencida</span>' : '') + '</div>' +
+      '<div class="small">' + (l.desc ? esc(l.desc) : 'Cobrança sem descrição') + (l.forma ? ' · ' + esc({ BOLETO: 'Boleto', PIX: 'PIX', CREDIT_CARD: 'Cartão', UNDEFINED: 'Escolher na hora' }[l.forma] || l.forma) : '') + '</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn btn-sm btn-green" href="' + esc(l.link) + '" target="_blank" rel="noopener">Abrir pagamento</a><button type="button" class="btn btn-sm" onclick="atlFinCopia(' + i + ')">Copiar link</button></div></div>';
   }).join('');
-  else h += '<div class="card"><div class="muted small">Nenhuma cobrança em aberto para este mês ou o próximo. Tudo em dia.</div></div>';
+  else h += '<div class="card"><div class="muted small">' + (f.classe ? 'Nenhuma cobrança em aberto.' : 'Nenhuma cobrança em aberto para este mês ou o próximo. Tudo em dia.') + '</div></div>';
   h += '<div class="eyebrow" style="margin-top:10px">Histórico · últimos 6 meses</div>';
   if (f.historico.length) {
     h += '<div class="card">' + f.historico.map(function (x, i) { return '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:8px 0;' + (i ? 'border-top:1px solid var(--line,#ddd)' : '') + '"><div><b>' + (x.pagoTxt ? 'Pago em ' + esc(x.pagoTxt) : 'Vencimento ' + esc(x.vencTxt)) + '</b>' + (x.desc ? '<div class="small muted">' + esc(x.desc) + '</div>' : '') + '</div><span class="tag' + (x.situacao === 'Paga' ? ' g' : '') + '">' + esc(x.situacao) + '</span></div>'; }).join('') + '</div>';
@@ -6283,7 +6314,7 @@ function atlDuvidaEnvia(i) {
 function atlDesenha() {
   var d = AT.d, be = d.bemestar || {}, trava = !!be.trava && !AT.prev;
   var abas = [['ini', 'Início', 0], ['be', 'Como me sinto', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['rs', 'Resumo', 0], ['res', 'Meus dados', 0], ['fin', 'Financeiro', 0], ['grade', 'Grade', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
-  if (!(AT.fin && AT.fin.liberado)) abas = abas.filter(function (a) { return a[0] !== 'fin'; });
+  if (!(AT.fin && (AT.fin.liberado || AT.fin.classe))) abas = abas.filter(function (a) { return a[0] !== 'fin'; });
   if (trava) AT.aba = 'be';
   var h = atlHead() + '<div><div class="eyebrow">' + esc(atlModRot(d.modalidade, d.genero)) + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
     (trava ? '<div class="err">Para continuar, responda o "Como me sinto" desta semana. Leva 1 minuto. O resto do app abre logo depois.</div>' : '<div class="row" style="gap:6px;flex-wrap:wrap">' + abas.map(function (a) { return '<button type="button" class="btn btn-sm' + (AT.aba === a[0] ? ' btn-green' : '') + '" onclick="atlAba(\'' + a[0] + '\')">' + a[1] + (a[2] ? ' (' + a[2] + ')' : '') + '</button>'; }).join('') + '</div>');
