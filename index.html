@@ -5179,10 +5179,35 @@ function telaLoginAtleta(msg, etapa, email, ok) {
 }
 function atlTela() {
   app(atlHead() + '<div class="spin">Carregando…</div>', true);
-  call('atlResumo', AT.prev ? { tp: AT.prev.tp } : {}).then(function (r) { AT.d = r; atlDesenha(); })
+  call('atlResumo', AT.prev ? { tp: AT.prev.tp } : {}).then(function (r) { AT.d = r; AT.fin = null; atlDesenha(); atlFinCarrega(); })
     .catch(function (e) { if (S.token) app(atlHead() + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="atlTela()">Tentar de novo</button>', true); });
 }
 function atlAba(a) { AT.aba = a; atlDesenha(); }
+function atlFinCarrega() {
+  var d0 = AT.d;
+  call('atlFinanceiro', AT.prev ? { tp: AT.prev.tp } : {}).then(function (r) { if (AT.d !== d0) return; AT.fin = r; if (r && r.liberado) atlDesenha(); }).catch(function () {});
+}
+function atlFinCopia(i) {
+  var l = AT.fin && AT.fin.links[i]; if (!l) return;
+  var ok = function () { aviso('Link copiado.'); };
+  try { navigator.clipboard.writeText(l.link).then(ok, function () { aviso(l.link); }); } catch (e) { aviso(l.link); }
+}
+function atlFinTela(f) {
+  if (!f || !f.liberado) return '<div class="card"><div class="muted small">Seu financeiro ainda não está disponível aqui. Fale com o seu professor.</div></div>';
+  var h = '<div class="eyebrow" style="margin-top:6px">Para pagar</div>';
+  if (f.links.length) h += f.links.map(function (l, i) {
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3>' + finMoeda(l.valor) + '</h3><span class="tag' + (l.status === 'OVERDUE' ? '' : ' g') + '">' + esc(l.mes) + '</span></div>' +
+      '<div class="small muted">Vencimento ' + esc(l.vencTxt) + (l.desc ? ' · ' + esc(l.desc) : '') + (l.status === 'OVERDUE' ? ' · vencida' : '') + '</div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn btn-sm btn-green" href="' + esc(l.link) + '" target="_blank" rel="noopener">Abrir pagamento</a><button type="button" class="btn btn-sm" onclick="atlFinCopia(' + i + ')">Copiar link</button></div></div>';
+  }).join('');
+  else h += '<div class="card"><div class="muted small">Nenhuma cobrança em aberto para este mês ou o próximo. Tudo em dia.</div></div>';
+  h += '<div class="eyebrow" style="margin-top:10px">Histórico · últimos 12 meses</div>';
+  if (f.historico.length) {
+    h += '<div class="card"><div class="small muted">' + f.qtd12 + ' pagamento' + (f.qtd12 === 1 ? '' : 's') + ' · total ' + finMoeda(f.total12) + '</div>' +
+      f.historico.map(function (x) { return '<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line,#ddd)"><div class="small"><b>' + esc(x.vencTxt) + '</b>' + (x.desc ? ' · ' + esc(x.desc) : '') + (x.pagoTxt ? '<div class="muted">Pago em ' + esc(x.pagoTxt) + '</div>' : '') + '</div><div class="small" style="text-align:right">' + finMoeda(x.valor) + '<div class="muted">' + esc(x.situacao) + '</div></div></div>'; }).join('') + '</div>';
+  } else h += '<div class="card"><div class="muted small">Sem pagamentos registrados nos últimos 12 meses.</div></div>';
+  return h + '<div class="small muted">Algo não confere? Fale com o seu professor.</div>';
+}
 function atlDias(dm) {
   var m = String(dm || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); if (!m) return null;
   var d = new Date(+m[3], +m[2] - 1, +m[1]), h = new Date(); h.setHours(0, 0, 0, 0);
@@ -6122,7 +6147,8 @@ function atlDuvidaEnvia(i) {
 }
 function atlDesenha() {
   var d = AT.d, be = d.bemestar || {}, trava = !!be.trava && !AT.prev;
-  var abas = [['ini', 'Início', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['rs', 'Resumo', 0], ['res', 'Meus dados', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['be', 'Como me sinto', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
+  var abas = [['ini', 'Início', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['rs', 'Resumo', 0], ['res', 'Meus dados', 0], ['fin', 'Financeiro', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['be', 'Como me sinto', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
+  if (!(AT.fin && AT.fin.liberado)) abas = abas.filter(function (a) { return a[0] !== 'fin'; });
   if (trava) AT.aba = 'be';
   var h = atlHead() + '<div><div class="eyebrow">' + esc(atlModRot(d.modalidade, d.genero)) + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
     (trava ? '<div class="err">Para continuar, responda o "Como me sinto" desta semana. Leva 1 minuto. O resto do app abre logo depois.</div>' : '<div class="row" style="gap:6px;flex-wrap:wrap">' + abas.map(function (a) { return '<button type="button" class="btn btn-sm' + (AT.aba === a[0] ? ' btn-green' : '') + '" onclick="atlAba(\'' + a[0] + '\')">' + a[1] + (a[2] ? ' (' + a[2] + ')' : '') + '</button>'; }).join('') + '</div>');
@@ -6142,6 +6168,7 @@ function atlDesenha() {
   } else if (AT.aba === 'fb') h += atlFbTela(d);
   else if (AT.aba === 'rs') h += atlMesCard(d) + atlPicosCard(d) + (atlMesCard(d) || atlPicosCard(d) ? '' : vazio('Ainda sem dados para o resumo.'));
   else if (AT.aba === 'res') h += atlCargaCard(d) + atlResumoTela(d);
+  else if (AT.aba === 'fin') h += atlFinTela(AT.fin);
   else if (AT.aba === 'sau') h += atlSaude(d);
   else if (AT.aba === 'lim') h += atlLimiares(d);
   else if (AT.aba === 'be') h += atlBemForm(be);
