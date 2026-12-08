@@ -5360,10 +5360,6 @@ function atlDuvPag() {
   }).join('');
   return h;
 }
-var ATL_ZTX = {
-  hr: { Z1: ['Recuperar e soltar o corpo.', 'Circulação e regeneração depois de treinos duros.', 'Muito fácil. Respiração livre, dá para conversar sem parar.', '85% ou menos do limiar'], Z2: ['Construir a base aeróbia: resistência, mais mitocôndrias e melhor uso da gordura como combustível.', 'Volume e constância. É a zona que sustenta a maior parte do seu treino.', 'Confortável. Frases inteiras, com a sensação de que dá para continuar por muito tempo.', ''], Z3: ['Praticar o ritmo de provas longas e melhorar a economia.', 'Blocos moderados e sustentados.', 'Firme, mas controlado. Frases curtas. Cansa se virar rotina, por isso use com cuidado.', ''], Z4: ['Elevar o ritmo que você consegue sustentar por 30 a 60 minutos.', 'Blocos longos e controlados perto do limiar.', 'Duro, porém controlado. Respiração ofegante, poucas palavras.', ''], Z5a: ['Ampliar a capacidade logo acima do limiar.', 'Blocos de poucos minutos, com recuperação.', 'Muito duro. Perto do seu limite de sustentação.', ''], Z5b: ['Aumentar o teto do seu motor aeróbio (VO₂ máx.).', 'Tiros de 3 a 5 minutos, com recuperação do mesmo tamanho.', 'Respiração no máximo. Não dá para falar.', ''], Z5c: ['Ganhar velocidade e potência de arrancada.', 'Tiros curtos, de 10 segundos a 2 minutos, com descanso longo.', 'Explosivo. Esforço máximo por pouco tempo.', ''] },
-  pw: { Z1: ['Recuperação ativa.', 'Pedalar leve para soltar as pernas.', 'Muito leve. Quase sem esforço.', ''], Z2: ['Construir resistência de base.', 'Horas de pedal estável e confortável.', 'Confortável. Dá para conversar durante todo o treino.', ''], Z3: ['Praticar esforço contínuo de ritmo moderado.', 'Blocos longos e firmes, sem chegar ao limite.', 'Firme. Cansa se durar demais.', ''], Z4: ['Elevar o seu limiar (FTP).', 'Blocos de 10 a 30 minutos no limiar.', 'Duro e controlado. Respiração ofegante.', ''], Z5: ['Elevar o teto aeróbio (VO₂ máx.).', 'Blocos de 3 a 8 minutos, com descanso.', 'Muito forte. Respiração no limite.', ''], Z6: ['Treinar a capacidade anaeróbia.', 'Tiros de 30 segundos a 2 minutos.', 'Queimação nas pernas. Só dá para fazer poucas repetições.', ''], Z7: ['Potência neuromuscular, arrancadas.', 'Sprints de poucos segundos, com descanso completo.', 'Explosivo, máximo, muito curto.', ''] }
-};
 var ATL_ZPC = {
   hrRun: ['até 85%', '85 a 89%', '90 a 94%', '95 a 99%', '100 a 102%', '103 a 106%', 'acima de 106%'],
   hrBike: ['até 81%', '81 a 89%', '90 a 93%', '94 a 99%', '100 a 102%', '103 a 106%', 'acima de 106%'],
@@ -5375,21 +5371,19 @@ function atlZonaTab(titulo, nomes, m, fmt, tx, pcs, base, baseRot, t, unTxt, aju
   var h = '<div class="card"><div class="eyebrow">' + esc(titulo) + atlQ(ajuda) + '</div><div style="font-size:1.1rem;font-weight:600">' + esc(baseRot) + ': ' + esc(fmt(t)) + unTxt + '</div><div class="small muted">As porcentagens são em relação ao ' + esc(base) + '.</div>';
   nomes.forEach(function (z, i) {
     var lo = i > 0 ? m[i - 1] : null, up = i < m.length ? m[i] : null, fx = lo === null ? 'até ' + fmt(up) : (up === null ? 'acima de ' + fmt(lo) : fmt(lo) + ' a ' + fmt(up));
-    var inf = tx[z] || ['', '', '', ''];
-    h += '<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>' + esc(z) + '</b><span class="small"><b>' + esc(pcs[i] || '') + '</b> · ' + esc(fx) + unTxt + '</span></div>' +
-      '<div class="small" style="margin-top:4px"><b>Objetivo:</b> ' + esc(inf[0]) + '</div><div class="small"><b>Foco:</b> ' + esc(inf[1]) + '</div><div class="small"><b>Sensação:</b> ' + esc(inf[2]) + '</div></div>';
+    h += '<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>' + esc(z) + '</b><span class="small"><b>' + esc(pcs[i] || '') + '</b> · ' + esc(fx) + unTxt + '</span></div></div>';
   });
-  return h + '</div>';
+  return h + '<div class="small" style="margin-top:10px">Quer saber o objetivo de cada zona? <a href="javascript:void(0)" onclick="atlAjuda(\'zonasdet\')" style="color:var(--cyan);font-weight:600">Clique aqui</a> e veja, zona a zona, o que acontece.</div></div>';
 }
 function atlLimiares(d) {
   var z = d.zonas, h = '';
   if (!z || !z.z) return '<div class="card"><div class="muted small">Seus limiares ainda não foram calculados. Assim que o seu professor atualizar, eles aparecem aqui.</div></div>';
   var Z = z.z, n7 = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5a', 'Z5b', 'Z5c'], r = function (x) { return String(Math.round(x)); };
   h += '<div class="small muted">Atualizado em ' + esc(z.atualizado || '') + '. Zonas servem para controlar a intensidade: treino leve tem de ficar leve e treino forte tem de ficar forte.' + atlQ('zonas') + '</div>';
-  if (Z.hrRun && Z.hrRun.m) h += atlZonaTab('Corrida · frequência cardíaca', n7, Z.hrRun.m, r, ATL_ZTX.hr, ATL_ZPC.hrRun, 'limiar de frequência cardíaca', 'Limiar', Z.hrRun.t, ' bpm', 'limiar');
-  if (Z.spRun && Z.spRun.m) h += atlZonaTab('Corrida · ritmo (min/km)', n7, Z.spRun.m, atlRitmo, ATL_ZTX.hr, ATL_ZPC.spRun, 'ritmo de limiar', 'Limiar', Z.spRun.t, ' /km', 'limiar');
-  if (Z.hrBike && Z.hrBike.m) h += atlZonaTab('Bike · frequência cardíaca', n7, Z.hrBike.m, r, ATL_ZTX.hr, ATL_ZPC.hrBike, 'limiar de frequência cardíaca', 'Limiar', Z.hrBike.t, ' bpm', 'limiar');
-  if (Z.pwBike && Z.pwBike.m) { var np = Z.pwBike.m.length + 1; h += atlZonaTab('Bike · potência', ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7'].slice(0, np), Z.pwBike.m, r, ATL_ZTX.pw, ATL_ZPC.pwBike, 'FTP (potência no limiar)', 'FTP', Z.pwBike.t, ' W', 'limiar'); }
+  if (Z.hrRun && Z.hrRun.m) h += atlZonaTab('Corrida · frequência cardíaca', n7, Z.hrRun.m, r, null, ATL_ZPC.hrRun, 'limiar de frequência cardíaca', 'Limiar', Z.hrRun.t, ' bpm', 'limiar');
+  if (Z.spRun && Z.spRun.m) h += atlZonaTab('Corrida · ritmo (min/km)', n7, Z.spRun.m, atlRitmo, null, ATL_ZPC.spRun, 'ritmo de limiar', 'Limiar', Z.spRun.t, ' /km', 'limiar');
+  if (Z.hrBike && Z.hrBike.m) h += atlZonaTab('Bike · frequência cardíaca', n7, Z.hrBike.m, r, null, ATL_ZPC.hrBike, 'limiar de frequência cardíaca', 'Limiar', Z.hrBike.t, ' bpm', 'limiar');
+  if (Z.pwBike && Z.pwBike.m) { var np = Z.pwBike.m.length + 1; h += atlZonaTab('Bike · potência', ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7'].slice(0, np), Z.pwBike.m, r, null, ATL_ZPC.pwBike, 'FTP (potência no limiar)', 'FTP', Z.pwBike.t, ' W', 'limiar'); }
   if (d.limiares && d.limiares.length) h += '<div class="eyebrow" style="margin-top:6px">Avisos de novo limiar</div>' + d.limiares.map(function (x) { return '<div class="card"><div class="eyebrow">' + esc(x.quando) + '</div><h3>' + esc(x.titulo) + '</h3><div class="small" style="white-space:pre-wrap">' + esc(x.texto) + '</div></div>'; }).join('');
   return h;
 }
