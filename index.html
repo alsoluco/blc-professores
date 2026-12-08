@@ -5230,16 +5230,17 @@ function atlGradeTela() {
 function atlFinTela(f) {
   if (!f || !f.liberado) return '<div class="card"><div class="muted small">Seu financeiro ainda não está disponível aqui. Fale com o seu professor.</div></div>';
   var h = '<div class="eyebrow" style="margin-top:6px">Para pagar</div>';
+  if (f.diag) h += '<div class="small muted" style="border:1px dashed var(--line);padding:6px 8px;margin:4px 0">Só você vê: ' + f.diag.cadastros + ' cadastro(s) no Asaas' + (f.diag.porCpf ? ' (inclui os de mesmo CPF)' : '') + ' · ' + f.diag.lidos + ' pagamento(s) lidos · o mais antigo vence em ' + esc(f.diag.maisAntigo || 'nenhum') + '.</div>';
   if (f.links.length) h += f.links.map(function (l, i) {
     return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3>' + finMoeda(l.valor) + '</h3><span class="tag' + (l.status === 'OVERDUE' ? '' : ' g') + '">' + esc(l.mes) + '</span></div>' +
       '<div class="small muted">Vencimento ' + esc(l.vencTxt) + (l.desc ? ' · ' + esc(l.desc) : '') + (l.status === 'OVERDUE' ? ' · vencida' : '') + '</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn btn-sm btn-green" href="' + esc(l.link) + '" target="_blank" rel="noopener">Abrir pagamento</a><button type="button" class="btn btn-sm" onclick="atlFinCopia(' + i + ')">Copiar link</button></div></div>';
   }).join('');
   else h += '<div class="card"><div class="muted small">Nenhuma cobrança em aberto para este mês ou o próximo. Tudo em dia.</div></div>';
-  h += '<div class="eyebrow" style="margin-top:10px">Histórico · últimos 12 meses</div>';
+  h += '<div class="eyebrow" style="margin-top:10px">Histórico · últimos 6 meses</div>';
   if (f.historico.length) {
     h += '<div class="card">' + f.historico.map(function (x, i) { return '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:8px 0;' + (i ? 'border-top:1px solid var(--line,#ddd)' : '') + '"><div><b>' + (x.pagoTxt ? 'Pago em ' + esc(x.pagoTxt) : 'Vencimento ' + esc(x.vencTxt)) + '</b>' + (x.desc ? '<div class="small muted">' + esc(x.desc) + '</div>' : '') + '</div><span class="tag' + (x.situacao === 'Paga' ? ' g' : '') + '">' + esc(x.situacao) + '</span></div>'; }).join('') + '</div>';
-  } else h += '<div class="card"><div class="muted small">Sem pagamentos registrados nos últimos 12 meses.</div></div>';
+  } else h += '<div class="card"><div class="muted small">Sem pagamentos registrados nos últimos 6 meses.</div></div>';
   return h + '<div class="small muted">Algo não confere? Fale com o seu professor.</div>';
 }
 function atlDias(dm) {
@@ -6239,7 +6240,7 @@ function atlDuvidaEnvia(i) {
 }
 function atlDesenha() {
   var d = AT.d, be = d.bemestar || {}, trava = !!be.trava && !AT.prev;
-  var abas = [['ini', 'Início', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['rs', 'Resumo', 0], ['res', 'Meus dados', 0], ['fin', 'Financeiro', 0], ['grade', 'Grade', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['be', 'Como me sinto', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
+  var abas = [['ini', 'Início', 0], ['be', 'Como me sinto', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['rs', 'Resumo', 0], ['res', 'Meus dados', 0], ['fin', 'Financeiro', 0], ['grade', 'Grade', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
   if (!(AT.fin && AT.fin.liberado)) abas = abas.filter(function (a) { return a[0] !== 'fin'; });
   if (trava) AT.aba = 'be';
   var h = atlHead() + '<div><div class="eyebrow">' + esc(atlModRot(d.modalidade, d.genero)) + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
