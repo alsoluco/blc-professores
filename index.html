@@ -6186,6 +6186,7 @@ function cgFaixa(tsb) {
   return ['Alto risco', '#ff5a5a'];
 }
 function cgDia(ini, i) { var d = new Date(ini + 'T12:00:00'); d.setDate(d.getDate() + i); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function cgDataFim(ini, i) { var d = new Date(ini + 'T12:00:00'); d.setDate(d.getDate() + i); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
 function cgFmt(x, n) { return (Math.round(x * Math.pow(10, n || 0)) / Math.pow(10, n || 0)).toString().replace('.', ','); }
 function cgAcwrCor(v) { return v == null ? 'currentColor' : v > 1.5 ? '#ff5a5a' : v > 1.3 ? '#ff8a3d' : v >= 0.8 ? '#3ddc84' : '#6ea8ff'; }
 var CGS = null;
@@ -6241,11 +6242,11 @@ function atlCargaCard(d) {
   var n = s.ctl.length - 1, tb = s.tsb[n], ct = s.ctl[n], at = s.atl[n], ac = s.acwr[n], fx = cgFaixa(ct - at);
   var h = '<div class="card"><div class="eyebrow">Estado físico' + atlQ('carga') + '</div>' +
     '<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">' + CG_MOD.map(function (m) { return '<button type="button" class="btn btn-sm' + (k === m[0] ? ' btn-green' : '') + '" onclick="AT.cm=\'' + m[0] + '\';atlDesenha()">' + m[1] + '</button>'; }).join('') + '</div>';
-  if (!(ct > 0.5 || at > 0.5)) return h + '<div class="muted small">Sem treino registrado nesta modalidade nas últimas 6 semanas.</div></div>';
+  if (!(ct > 0.5 || at > 0.5)) return h + '<div class="muted small">Sem treino registrado nesta modalidade no período do gráfico.</div></div>';
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0"><div><div class="small muted">Condicionamento</div><div style="font-size:1.4rem;font-weight:700;color:#6ea8ff">' + cgFmt(ct, 0) + '</div></div><div><div class="small muted">Fadiga</div><div style="font-size:1.4rem;font-weight:700;color:#ff6fa8">' + cgFmt(at, 0) + '</div></div><div><div class="small muted">Forma</div><div style="font-size:1.4rem;font-weight:700">' + cgFmt(ct - at, 0) + '</div></div><div><div class="small muted">ACWR</div><div style="font-size:1.4rem;font-weight:700;color:' + cgAcwrCor(ac) + '">' + (ac == null ? '–' : cgFmt(ac, 2)) + '</div></div></div>' +
     '<div style="margin-bottom:6px"><span class="tag" style="border-color:' + fx[1] + ';color:' + fx[1] + '">' + fx[0] + '</span></div>' + cgGrafico(s) +
-    '<div class="small muted" style="margin-top:4px">Forma = condicionamento − fadiga. ACWR = fadiga ÷ condicionamento. 6 semanas até ' + cgDia(s.ini, n) + '. Toque no gráfico para ver cada dia.</div>';
-  h += '<div class="small muted" style="margin-top:4px">Atualizado em ' + esc(ca.em || '') + '.</div>';
+    '<div class="small muted" style="margin-top:4px">Forma = condicionamento − fadiga. ACWR = fadiga ÷ condicionamento. ' + Math.round((n + 1) / 7) + ' semanas até ' + cgDia(s.ini, n) + '. Toque no gráfico para ver cada dia.</div>';
+  h += '<div class="small muted" style="margin-top:4px">Atualizado em ' + cgDataFim(s.ini, n) + '.</div>';
   return h + '</div>';
 }
 /* alertas de TSS e IF: só professores (ficha do atleta) */
