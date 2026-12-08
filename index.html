@@ -5834,6 +5834,41 @@ function atlMesCards(M) {
   c.push({ t: 'NATAÇÃO', cor: '#6ea8ff', h: atlMesHm(M.swim.h), r: [['Distância', M.swim.km ? atlMesN(M.swim.km) + ' km' : null], ['Ritmo médio', M.swim.rit ? atlMesPace(M.swim.rit) + ' /100 m' : null], ['FC média', M.swim.fc ? Math.round(M.swim.fc) + ' bpm' : null], ['Faixa da FC', fx(M.swim.fx)], ['Média por semana', atlMesHm(M.swim.h / M.n)]] });
   return c.map(function (k) { k.r = k.r.filter(function (q) { return q[1]; }); return k; }).filter(function (k) { return k.h !== '0h00'; });
 }
+/* ---- Meus picos: melhores esforços de 2026 e das últimas 6 semanas (aba Resumo) ---- */
+var PK_RUN = [['200', '200 m'], ['400', '400 m'], ['600', '600 m'], ['800', '800 m'], ['1000', '1 km'], ['1600', '1,6 km'], ['3000', '3 km'], ['5000', '5 km'], ['10000', '10 km'], ['15000', '15 km'], ['20000', '20 km'], ['21097', '21 km'], ['30000', '30 km'], ['42195', '42 km']];
+var PK_BIKE = [['60', '1 min'], ['180', '3 min'], ['300', '5 min'], ['600', '10 min'], ['900', '15 min'], ['1200', '20 min'], ['1800', '30 min'], ['2700', '45 min'], ['3600', '1 h'], ['7200', '2 h'], ['10800', '3 h']];
+var PK_SW = [['50', '50 m'], ['100', '100 m'], ['200', '200 m'], ['400', '400 m'], ['800', '800 m'], ['1000', '1000 m'], ['1500', '1500 m'], ['2000', '2000 m']];
+function pkCel(a, tipo, k) {
+  if (!a) return '<td class="muted">–</td>';
+  var v, f = '';
+  if (tipo === 'run') v = atlMesPace(a[0]);
+  else if (tipo === 'bike') v = a[0] + ' W';
+  else v = atlMesPace(100 / a[0]);
+  var dt = a[3] ? esc(a[3]) : '';
+  if (tipo === 'bike') f = (a[1] ? 'FC ' + a[1] : '') + (a[2] ? (a[1] ? '<br>' : '') + a[2] + ' rpm' : '');
+  else if (a[1] || a[2]) f = 'FC ' + (a[1] ? a[1] : '–') + (a[2] ? '/' + a[2] : '');
+  return '<td><b>' + v + (a[4] ? '<span style="color:#e8a317">*</span>' : '') + '</b><div class="small muted" style="font-size:.7rem">' + f + (a[3] ? (f ? ' · ' : '') + esc(a[3]) : '') + '</div></td>';
+}
+function pkTab(tit, cor, lista, H, S, tipo, un) {
+  var rs = lista.filter(function (x) { return H && H[x[0]] || S && S[x[0]]; });
+  if (!rs.length) return '';
+  return '<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-left:3px solid ' + cor + '"><b style="color:' + cor + '">' + tit + '</b>' +
+    '<table style="width:100%;border-collapse:collapse;margin-top:4px"><tr class="small muted"><th style="text-align:left;font-weight:600">' + un + '</th><th style="text-align:right;font-weight:600">2026</th><th style="text-align:right;font-weight:600">Últ. 6 sem.</th></tr>' +
+    rs.map(function (x) { return '<tr style="border-top:1px solid var(--line);text-align:right"><td style="text-align:left;font-weight:600">' + x[1] + '</td>' + pkCel(H && H[x[0]], tipo) + pkCel(S && S[x[0]], tipo) + '</tr>'; }).join('') + '</table></div>';
+}
+function atlPicosCard(d) {
+  var P = d && d.picos; if (!P) return '';
+  var r = P.r || {}, b = P.b || {}, n = P.n || {}, np = n.p || {}, na = n.a || {};
+  var t = pkTab('CORRIDA', '#3ddc84', PK_RUN, r.h, r.s, 'run', 'Ritmo /km') +
+    pkTab('BIKE', '#ff8a3d', PK_BIKE, b.h, b.s, 'bike', 'Potência') +
+    pkTab('NATAÇÃO · PISCINA', '#6ea8ff', PK_SW, np.h, np.s, 'sw', 'Ritmo /100 m') +
+    pkTab('NATAÇÃO · ÁGUAS ABERTAS', '#6ea8ff', PK_SW, na.h, na.s, 'sw', 'Ritmo /100 m');
+  if (!t) return '';
+  var star = JSON.stringify(P).indexOf('"*"') >= 0;
+  return '<div class="card"><div class="eyebrow">Meus picos · melhores esforços</div>' + t +
+    '<div class="small muted" style="margin-top:8px;line-height:1.45">Melhor esforço contínuo de cada distância, com a FC média/máxima (corrida e natação) e a data. Corrida: esteira não entra. Bike: 1 a 5 min é potência média; de 10 min em diante é potência normalizada, com FC e cadência médias da janela. Natação: piscina e águas abertas separadas.' +
+    (star ? '<br><span style="color:#e8a317">*</span> Dado que pode estar errado (possível erro de GPS).' : '') + '</div></div>';
+}
 function atlMesCard(d) {
   var M; try { M = atlMesDados(d); } catch (e) { M = null; }
   if (!M || M.tot < 0.5) return '';
@@ -6014,7 +6049,7 @@ function atlDuvidaEnvia(i) {
 }
 function atlDesenha() {
   var d = AT.d, be = d.bemestar || {}, trava = !!be.trava && !AT.prev;
-  var abas = [['ini', 'Início', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['res', 'Meus dados', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['be', 'Como me sinto', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
+  var abas = [['ini', 'Início', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['rs', 'Resumo', 0], ['res', 'Meus dados', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['be', 'Como me sinto', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
   if (trava) AT.aba = 'be';
   var h = atlHead() + '<div><div class="eyebrow">' + esc(atlModRot(d.modalidade, d.genero)) + '</div><h2>Olá, <em>' + esc(atlPrimeiro(d.nome)) + '</em></h2></div>' +
     (trava ? '<div class="err">Para continuar, responda o "Como me sinto" desta semana. Leva 1 minuto. O resto do app abre logo depois.</div>' : '<div class="row" style="gap:6px;flex-wrap:wrap">' + abas.map(function (a) { return '<button type="button" class="btn btn-sm' + (AT.aba === a[0] ? ' btn-green' : '') + '" onclick="atlAba(\'' + a[0] + '\')">' + a[1] + (a[2] ? ' (' + a[2] + ')' : '') + '</button>'; }).join('') + '</div>');
@@ -6032,7 +6067,8 @@ function atlDesenha() {
     var ks = Object.keys(d.ficha || {});
     h += '<div class="card"><div class="eyebrow">Meus dados</div>' + (ks.length ? ks.map(function (k) { return '<div class="small"><span class="muted">' + esc(k) + ':</span> ' + esc(d.ficha[k]) + '</div>'; }).join('') : '<div class="muted small">Sem dados cadastrados.</div>') + '<div class="small muted">Algum dado errado? Fale com o seu professor.</div></div>';
   } else if (AT.aba === 'fb') h += atlFbTela(d);
-  else if (AT.aba === 'res') h += atlCargaCard(d) + atlResumoTela(d) + atlMesCard(d);
+  else if (AT.aba === 'rs') h += atlMesCard(d) + atlPicosCard(d) + (atlMesCard(d) || atlPicosCard(d) ? '' : vazio('Ainda sem dados para o resumo.'));
+  else if (AT.aba === 'res') h += atlCargaCard(d) + atlResumoTela(d);
   else if (AT.aba === 'sau') h += atlSaude(d);
   else if (AT.aba === 'lim') h += atlLimiares(d);
   else if (AT.aba === 'be') h += atlBemForm(be);
