@@ -4545,6 +4545,37 @@ function finDesfaz(lid) {
 }
 
 /* v103: atletas do TrainingPeaks sem cobrança/pagamento no Asaas */
+function finRenovLista() {
+  var b = document.getElementById('finRenov'); if (!b) return; b.innerHTML = '<div class="spin">Conferindo o Asaas…</div>';
+  call('renovLista', {}).then(function (r) {
+    b.innerHTML = '<div class="muted">Hoje ' + esc(r.hoje) + ' · ' + r.cobrancasLidas + ' cobranças lidas · ' + r.excluidosPorClassificacao + ' fora pela classificação</div>' + (r.lista.length ? r.lista.map(function (x) { return '<div style="margin-top:4px"><b>' + esc(x.nome) + '</b> · última ' + esc(x.ultVenc) + ' · ' + finMoeda(x.valor) + (x.parcela ? ' · parcela ' + esc(x.parcela) : '') + '</div>'; }).join('') : '<div class="muted">Ninguém com a cobrança acabando.</div>');
+  }).catch(function (e) { b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+}
+function finRenovEnvia() {
+  dlg('Enviar agora o e-mail de teste com a lista? Vai só para o seu e-mail (beto@equipeblc.com).').then(function (ok) {
+    if (!ok) return; var b = document.getElementById('finRenov'); if (b) b.innerHTML = '<div class="spin">Enviando…</div>';
+    call('renovEnviarTeste', {}).then(function (r) { if (b) b.innerHTML = r.enviado ? 'E-mail de teste enviado para você (' + r.total + ' atleta(s)).' : esc(r.msg || 'Nada a enviar.'); }).catch(function (e) { if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  });
+}
+function finRenovLiga(on) {
+  dlg(on ? 'Ligar a rotina diária de teste (todo dia por volta das 8h, e-mail só para você)?' : 'Desligar a rotina diária de teste?').then(function (ok) {
+    if (!ok) return; call('renovLigarTeste', { ligar: !!on }).then(function (r) { var b = document.getElementById('finRenov'); if (b) b.innerHTML = r.ligado ? 'Rotina diária de teste ligada (e-mail só para você).' : 'Rotina diária desligada.'; }).catch(function (e) { aviso(e.message); });
+  });
+}
+function finClassCarrega() {
+  var b = document.getElementById('finClass'); if (!b) return;
+  call('finIgnorados', {}).then(function (r) {
+    FBC.ign = r.itens || [];
+    b.innerHTML = FBC.ign.length ? FBC.ign.map(function (x, i) { return '<div class="row" style="justify-content:space-between;gap:8px;align-items:center;margin-top:4px"><div><b>' + esc(x.nome) + '</b><div class="small muted">' + esc(x.motivo) + (x.desde ? ' · desde ' + esc(x.desde) : '') + '</div></div><button type="button" class="btn btn-sm" onclick="finDesclass(' + i + ')">Desfazer</button></div>'; }).join('') : 'Nenhum atleta classificado.';
+  }).catch(function (e) { b.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; });
+}
+function finDesclass(i) {
+  var x = (FBC.ign || [])[i]; if (!x) return;
+  dlg('Desfazer a classificação de ' + x.nome + ' (' + x.motivo + ')? Ele volta a aparecer na conferência.').then(function (ok) {
+    if (!ok) return;
+    call('finDesignorar', { nome: x.nome }).then(function () { finSemCob(); }).catch(function (e) { aviso(e.message); });
+  });
+}
 function finSemCob() {
   S.aba = 'fin'; S.aba2 = 'pnl';
   app(finCab('sem', 'Sem cobrança') + '<div class="spin">Comparando TrainingPeaks com o Asaas…</div>');
@@ -4552,14 +4583,17 @@ function finSemCob() {
     S.fsem = r;
     var lista = function (arr, off) {
       return arr.length ? arr.map(function (x, i) {
-        return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><div><b>' + esc(x.nome) + '</b><div class="small muted">' + esc(x.grupo || 'Sem grupo') + (x.dica ? ' · nome parecido no Asaas: ' + esc(x.dica) : '') + '</div></div><button type="button" class="btn btn-sm" onclick="finIgnora(' + (off + i) + ')">Classificar</button></div></div>';
+        return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><div><b>' + esc(x.nome) + '</b><div class="small muted">' + esc(x.grupo || 'Sem grupo') + (x.dica ? ' · nome parecido no Asaas: ' + esc(x.dica) : '') + '</div>' + (x.ult ? (x.ult.ultimo ? '<div class="small">Último pago: ' + esc(x.ult.ultimo.pago || x.ult.ultimo.venc) + ' · ' + finMoeda(x.ult.ultimo.valor) + (x.ult.ultimo.tipo === 'CREDIT_CARD' ? ' · cartão' : (x.ult.ultimo.tipo ? ' · ' + esc(x.ult.ultimo.tipo) : '')) + '</div>' : '<div class="small muted">Sem pagamento recebido no Asaas.</div>') : '') + '</div><button type="button" class="btn btn-sm" onclick="finIgnora(' + (off + i) + ')">Classificar</button></div></div>';
       }).join('') : '<div class="small muted">Ninguém.</div>';
     };
     app(finCab('sem', 'Sem cobrança') + '<div class="small muted">' + r.atletas + ' atletas no TrainingPeaks · ' + r.cobrancas + ' cobranças no Asaas com vencimento nos últimos ' + r.dias + ' dias · atualizado em ' + esc(r.atualizadoEm) + '. A conferência roda sozinha a cada 3 dias e você recebe um e-mail se houver alguém.</div>' +
       '<div class="eyebrow" style="margin-top:8px">Sem nenhuma cobrança (' + r.sem.length + ')</div>' + lista(r.sem, 0) +
       '<div class="eyebrow" style="margin-top:8px">Só com cobrança em aberto ou vencida (' + r.soAberto.length + ')</div>' + lista(r.soAberto, r.sem.length) +
+      '<div class="eyebrow" style="margin-top:8px">Em dia, com assinatura ativa (' + (r.emDiaAssinatura || []).length + ')</div>' + ((r.emDiaAssinatura || []).length ? (r.emDiaAssinatura || []).map(function (x) { return '<div class="small"><b>' + esc(x.nome) + '</b> · assinatura ativa' + (x.assinatura && x.assinatura.valor ? ' · ' + finMoeda(x.assinatura.valor) : '') + (x.assinatura && x.assinatura.prox ? ' · próxima ' + esc(x.assinatura.prox.split('-').reverse().join('/')) : '') + '</div>'; }).join('') : '<div class="small muted">Ninguém.</div>') + '<div class="eyebrow" style="margin-top:8px">Classificados (não aparecem mais nas listas)</div><div id="finClass" class="small muted">Carregando…</div>' +
       '<div class="small muted">Para cada atleta, toque em "Classificar" e diga se é inativo, bolsista, trancado, pago em dinheiro ou de pagamento bimestral, trimestral ou semestral. Ele sai desta lista e do e-mail, e o motivo fica registrado.</div>' +
+      '<div class="card"><div class="eyebrow">Aviso de fim de parcelas · modo teste</div><div class="small muted">Mensalistas de cartão parcelado que ficam sem nenhuma cobrança. Em teste, tudo vai só para você: nenhum atleta é avisado e nenhuma cobrança é criada.</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm" type="button" onclick="finRenovLista()">Ver lista agora</button><button class="btn btn-sm" type="button" onclick="finRenovEnvia()">Enviar e-mail de teste</button><button class="btn btn-sm" type="button" onclick="finRenovLiga(true)">Ligar rotina diária (teste)</button><button class="btn btn-sm" type="button" onclick="finRenovLiga(false)">Desligar</button></div><div id="finRenov" class="small" style="margin-top:8px"></div></div>' +
       '<div class="row" style="gap:8px"><button class="btn btn-sm" onclick="finSemCob()">Atualizar</button><button class="btn btn-sm" onclick="finSemEnvia()">Enviar e-mail agora</button></div>');
+    finClassCarrega();
   }).catch(function (e) { app(finCab('sem', 'Sem cobrança') + '<div class="err">' + esc(e.message) + '</div>'); });
 }
 function finIgnora(i) {
@@ -4606,6 +4640,45 @@ function finProdutos(atualizar) {
 /* ---------- financeiro (só head coach): somente Asaas ao vivo ---------- */
 function finP2(n) { return (n < 10 ? '0' : '') + n; }
 function finMoeda(v) { if (v === null || v === undefined || v === '') return ''; var n = Number(v); return isFinite(n) ? 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.') : esc(v || ''); }
+/* ---------- Buscar atleta e enviar o link de pagamento (só head coach; envia só quando o Beto toca) ---------- */
+var FBC = { cli: [] };
+function finBuscaHtml() {
+  return '<div class="card"><div class="eyebrow">Buscar atleta · link de pagamento</div>' +
+    '<div class="row" style="gap:6px"><input id="finQ" type="text" placeholder="Nome do atleta" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')finBuscar()"><button class="btn btn-sm btn-green" type="button" onclick="finBuscar()">Buscar</button></div>' +
+    '<div id="finBuscaRes" class="small muted" style="margin-top:8px">Digite o nome e toque em Buscar. Aparecem as cobranças do atleta com o link de pagamento. Nada é enviado sem você tocar.</div></div>';
+}
+function finBuscar() {
+  var q = (document.getElementById('finQ') || {}).value || '', b = document.getElementById('finBuscaRes'); if (!b) return;
+  if (q.trim().length < 3) { b.innerHTML = '<div class="err">Digite pelo menos 3 letras.</div>'; return; }
+  b.innerHTML = '<div class="spin">Buscando no Asaas…</div>';
+  call('finCobAtleta', { q: q.trim() }).then(function (r) {
+    FBC.cli = r.clientes || [];
+    if (!FBC.cli.length) { b.innerHTML = '<div class="muted small">Nenhum cliente encontrado no Asaas com esse nome.</div>'; return; }
+    b.innerHTML = FBC.cli.map(function (c, ci) {
+      return '<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--green)"><b>' + esc(c.nome) + '</b>' + (c.email ? '<div class="small muted">' + esc(c.email) + '</div>' : '') +
+        (c.cobrancas.length ? c.cobrancas.map(function (x, pi) {
+          var cor = x.status === 'OVERDUE' ? 'r' : (x.aberta ? 'w' : 'g');
+          return '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px"><b>' + finMoeda(x.valor) + '</b><span class="tag ' + cor + '">' + esc(x.situacao) + '</span></div>' +
+            '<div class="small muted">Vencimento ' + esc(x.vencTxt) + (x.desc ? ' · ' + esc(x.desc) : '') + '</div>' +
+            (x.link ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-sm" target="_blank" rel="noopener" href="' + esc(x.link) + '">Abrir</a><button class="btn btn-sm" type="button" onclick="finCobCopia(' + ci + ',' + pi + ')">Copiar link</button><button class="btn btn-sm btn-green" type="button" onclick="finCobZap(' + ci + ',' + pi + ')">WhatsApp</button></div>' : '<div class="small muted">Sem link de pagamento nesta cobrança.</div>') + '</div>';
+        }).join('') : '<div class="small muted" style="margin-top:6px">Sem cobranças.</div>') + '</div>';
+    }).join('');
+  }).catch(function (e) { b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+}
+function finCobMsg(c, x) {
+  var nome = String(c.nome || '').trim().split(/\s+/)[0] || '', v = Number(x.valor).toFixed(2).replace('.', ',');
+  return 'Olá, ' + nome + ', tudo bem? Aqui é o Beto, da BLC.\n\nPreparei o link para você renovar sua mensalidade (' + (x.desc || 'mensalidade BLC') + ', R$ ' + v + ', vencimento ' + x.vencTxt + '):\n' + x.link +
+    '\n\nO link abre direto na página de pagamento. Assim que o pagamento é confirmado, o sistema avisa a gente por aqui.\n\nSe tiver qualquer dúvida, me chama que a gente ajusta.\n\nObrigado por estar com a BLC. Abraços,\nBeto Lundgren';
+}
+function finCobCopia(ci, pi) {
+  var x = FBC.cli[ci].cobrancas[pi];
+  try { navigator.clipboard.writeText(x.link).then(function () { aviso('Link copiado.'); }).catch(function () { aviso('Não consegui copiar. Toque em Abrir e copie do navegador.'); }); } catch (e) { aviso('Não consegui copiar. Toque em Abrir e copie do navegador.'); }
+}
+function finCobZap(ci, pi) {
+  var c = FBC.cli[ci], x = c.cobrancas[pi], msg = finCobMsg(c, x);
+  var url = 'https://wa.me/' + (c.fone || '') + '?text=' + encodeURIComponent(msg);
+  zapDlg((c.fone ? '' : 'Este cliente não tem celular no Asaas. O WhatsApp vai abrir para você escolher o contato.\n\n') + msg, url);
+}
 function painelFin() { painelAsaas(); }
 
 /* ---------- Asaas ao vivo (só head coach) ---------- */
@@ -4811,7 +4884,7 @@ function finResumo(r, pv, pd, ex, todos) {
   var sem = ex ? ex.semCobranca.valor : 0;
   var sep = (aberto !== null ? aberto + reserva : 0) + (prod || 0);
   var livre = (typeof r.saldo === 'number' && aberto !== null) ? Math.round((r.saldo - sep) * 100) / 100 : null;
-  var h = '<div class="card"><div class="eyebrow">Resumo financeiro · ' + esc(asMesNome(AS.mes)) + '</div>';
+  var h = finBuscaHtml() + '<div class="card"><div class="eyebrow">Resumo financeiro · ' + esc(asMesNome(AS.mes)) + '</div>';
   if (mesOk) h += finLinha('Já recebido no mês', rec, 'g') + finLinha('A receber, ainda no prazo', noPrazo, 'w') + finLinha('Mensalidades vencidas (últimos 90 dias, todos os meses)', venc, venc ? 'r' : '') +
     '<div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 6px"><button class="btn btn-sm" onclick="asVerVencidas(false)">Ver quem venceu em ' + esc(asMesNome(AS.mes)) + '</button><button class="btn btn-sm" onclick="asVerVencidas(true)">Ver todas dos últimos 90 dias</button></div>';
   else h += finLinha('Mensalidades vencidas (últimos 90 dias, qualquer mês)', venc, venc ? 'r' : '') + '<div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 6px"><button class="btn btn-sm" onclick="asVerVencidas(false)">Ver só as do mês</button><button class="btn btn-sm" onclick="asVerVencidas(true)">Ver todas dos últimos 90 dias</button></div><div class="small muted">Escolha "Por mês" para ver recebido e a receber no prazo.</div>';
