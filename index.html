@@ -373,36 +373,46 @@ function carregaProvas(depois) {
 function menuAbre() {
   if ($('drw')) return;
   if (S.provas === undefined) carregaProvas(menuAtualiza);
-  if (/^(pal|gr|lg)$/.test(S.aba2 || '')) S.mnTp = true; if (/^(ale|lim|sau)$/.test(S.aba2 || '')) S.mnAl = true; if (S.aba2 === 'pnl') S.mnPn = true;
+  S.mnSub = null;
   var o = document.createElement('div'); o.id = 'drw'; o.className = 'drw';
   document.body.appendChild(o);
   menuAtualiza();
 }
-function mnTog(k) { if (k === 'tp') S.mnTp = !S.mnTp; else if (k === 'pn') S.mnPn = !S.mnPn; else S.mnAl = !S.mnAl; menuAtualiza(); }
+function mnTog(k) { S.mnSub = k || null; menuAtualiza(); }
 function pnIr(k) { S.aba2 = 'pnl'; painel(k); }
 function menuFecha() { var o = $('drw'); if (o) document.body.removeChild(o); }
 function menuAtualiza() {
   var o = $('drw'); if (!o) return;
   function it(txt, fn, on, extra) { return '<button type="button" class="dit' + (on ? ' on' : '') + '" onclick="menuFecha();' + fn + '"><span>' + txt + '</span>' + (extra || '') + '</button>'; }
   var provas = it('Provas da BLC', 'listaProvas()', /^prova/.test(S.aba2 || ''));
-  o.innerHTML = '<div class="dbg" onclick="menuFecha()"></div><nav class="dpn" aria-label="Menu">' +
-    '<div class="dtop"><div class="brand"><div class="mark"><i></i><i></i><i></i></div><b>BLC</b></div><button type="button" class="btn btn-sm" onclick="menuFecha()" aria-label="Fechar menu">Fechar</button></div>' +
-    '<button type="button" class="btn btn-green" onclick="menuFecha();cheguei()">\ud83d\udccd Cheguei</button>' +
-    (pushPronto() && Notification.permission !== 'granted' ? '<button type="button" class="btn" onclick="menuFecha();pushAtiva()">\ud83d\udd14 Ativar avisos no celular</button>' : '') +
+  var NOMES = { tp: 'Treino presencial', al: 'Alertas', pn: 'Painel' };
+  function grp(k, nome, on) { return '<button type="button" class="dit' + (on ? ' on' : '') + '" onclick="mnTog(\'' + k + '\')"><span>' + nome + '</span><span>›</span></button>'; }
+  function sub() {
+    var l = '<button type="button" class="dit" onclick="mnTog(null)" aria-label="Voltar ao menu"><span>← Voltar</span></button><div class="dsec">' + NOMES[S.mnSub] + '</div>';
+    if (S.mnSub === 'tp') l += it('Presença de alunos', 'presAlu()', S.aba2 === 'pal') + it('Grupos de ritmo', 'grTela()', S.aba2 === 'gr') + it('Limiares por grupo', 'lgTela()', S.aba2 === 'lg');
+    else if (S.mnSub === 'al') l += it('Presença (afastados)', 'alPres()', S.aba2 === 'ale') + it('Novos limiares', 'limTela()', S.aba2 === 'lim') + (S.perfil === 'Admin' ? it('Saúde dos atletas', 'saudeTela()', S.aba2 === 'sau') : '');
+    else l += it('Histórico', "pnIr('hist')", (S.aba2 === 'pnl' && S.aba === 'hist')) + it('Engajamento', "pnIr('eng')", (S.aba2 === 'pnl' && S.aba === 'eng')) + it('Presença de professores', "pnIr('pres')", (S.aba2 === 'pnl' && S.aba === 'pres')) + it('Financeiro', "pnIr('fin')", (S.aba2 === 'pnl' && S.aba === 'fin')) + it('Professores', "pnIr('prof')", (S.aba2 === 'pnl' && S.aba === 'prof'));
+    return l;
+  }
+  function principal() {
+    return '<button type="button" class="btn btn-green" onclick="menuFecha();cheguei()">📍 Cheguei</button>' +
+    (pushPronto() && Notification.permission !== 'granted' ? '<button type="button" class="btn" onclick="menuFecha();pushAtiva()">🔔 Ativar avisos no celular</button>' : '') +
     it('Mensagens', 'mural()', S.aba2 === 'msg', badge(S.mural ? S.mural.paraMimTotal : 0)) +
     it('Atletas', 'atletas()', S.aba2 === 'atl') +
-    '<button type="button" class="dit" onclick="mnTog(\'tp\')"><span>Treino presencial</span><span>' + (S.mnTp ? '▴' : '▾') + '</span></button>' +
-    (S.mnTp ? '<div style="padding-left:14px;display:flex;flex-direction:column;gap:2px">' + it('Presença de alunos', 'presAlu()', S.aba2 === 'pal') + it('Grupos de ritmo', 'grTela()', S.aba2 === 'gr') + it('Limiares por grupo', 'lgTela()', S.aba2 === 'lg') + '</div>' : '') +
-    '<button type="button" class="dit" onclick="mnTog(\'al\')"><span>Alertas</span><span>' + (S.mnAl ? '▴' : '▾') + '</span></button>' +
-    (S.mnAl ? '<div style="padding-left:14px;display:flex;flex-direction:column;gap:2px">' + it('Presença (afastados)', 'alPres()', S.aba2 === 'ale') + it('Novos limiares', 'limTela()', S.aba2 === 'lim') + (S.perfil === 'Admin' ? it('Saúde dos atletas', 'saudeTela()', S.aba2 === 'sau') : '') + '</div>' : '') +
+    grp('tp', 'Treino presencial', /^(pal|gr|lg)$/.test(S.aba2 || '')) +
+    grp('al', 'Alertas', /^(ale|lim|sau)$/.test(S.aba2 || '')) +
     '<button type="button" class="btn btn-green" onclick="menuFecha();novaMsg()">+ Nova mensagem</button>' +
     provas +
     it('Vendas de produtos', 'painelProd()', S.aba2 === 'prod') +
     it('🧠 Insights e condutas', 'insightsTela()', S.aba2 === 'ins') +
     (S.perfil === 'Admin' || S.email === 'caioluanfarias1903@gmail.com' ? it('Limiares dos atletas', 'lzTela()', S.aba2 === 'lz') : '') +
     (S.perfil !== 'Admin' ? it('Feedback dos atletas', 'fbTela()', S.aba2 === 'fb') : '') +
-    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + '<button type="button" class="dit' + (S.aba2 === 'pnl' ? ' on' : '') + '" onclick="mnTog(\'pn\')"><span>Painel</span><span>' + (S.mnPn ? '▴' : '▾') + '</span></button>' + (S.mnPn ? '<div style="padding-left:14px;display:flex;flex-direction:column;gap:2px">' + it('Histórico', "pnIr('hist')") + it('Engajamento', "pnIr('eng')") + it('Presença de professores', "pnIr('pres')") + it('Financeiro', "pnIr('fin')") + it('Professores', "pnIr('prof')") + '</div>' : '') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Visão do atleta', 'atlVer()', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
-    '<div class="dsec">Conta</div><div class="small muted">' + esc(S.nome) + '</div>' + it('Sair', 'sair()', false) +
+    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + grp('pn', 'Painel', S.aba2 === 'pnl') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Visão do atleta', 'atlVer()', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
+    '<div class="dsec">Conta</div><div class="small muted">' + esc(S.nome) + '</div>' + it('Sair', 'sair()', false);
+  }
+  o.innerHTML = '<div class="dbg" onclick="menuFecha()"></div><nav class="dpn" aria-label="Menu">' +
+    '<div class="dtop"><div class="brand"><div class="mark"><i></i><i></i><i></i></div><b>BLC</b></div><button type="button" class="btn btn-sm" onclick="menuFecha()" aria-label="Fechar menu">Fechar</button></div>' +
+    (S.mnSub ? sub() : principal()) +
     '</nav>';
 }
 
@@ -1556,7 +1566,7 @@ function desenhaPres() {
 }
 function painelTabs(aba) {
   function b(k, t) { return '<button class="btn btn-sm' + (aba === k ? ' on' : '') + '" onclick="painel(\'' + k + '\')">' + t + '</button>'; }
-  return '<div class="tabs">' + b('hist', 'Histórico') + b('eng', 'Engajamento') + b('pres', 'Presença de professores') + b('fin', 'Financeiro') + b('prof', 'Professores') + '</div>';
+  return ''; /* v216: as opções do Painel ficam só no menu lateral */
 }
 
 /* ---------- painel do head coach ---------- */
@@ -4542,22 +4552,30 @@ function finSemCob() {
     S.fsem = r;
     var lista = function (arr, off) {
       return arr.length ? arr.map(function (x, i) {
-        return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><div><b>' + esc(x.nome) + '</b><div class="small muted">' + esc(x.grupo || 'Sem grupo') + (x.dica ? ' · nome parecido no Asaas: ' + esc(x.dica) : '') + '</div></div><button type="button" class="btn btn-sm" onclick="finIgnora(' + (off + i) + ')">Ignorar</button></div></div>';
+        return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><div><b>' + esc(x.nome) + '</b><div class="small muted">' + esc(x.grupo || 'Sem grupo') + (x.dica ? ' · nome parecido no Asaas: ' + esc(x.dica) : '') + '</div></div><button type="button" class="btn btn-sm" onclick="finIgnora(' + (off + i) + ')">Classificar</button></div></div>';
       }).join('') : '<div class="small muted">Ninguém.</div>';
     };
     app(finCab('sem', 'Sem cobrança') + '<div class="small muted">' + r.atletas + ' atletas no TrainingPeaks · ' + r.cobrancas + ' cobranças no Asaas com vencimento nos últimos ' + r.dias + ' dias · atualizado em ' + esc(r.atualizadoEm) + '. A conferência roda sozinha a cada 3 dias e você recebe um e-mail se houver alguém.</div>' +
       '<div class="eyebrow" style="margin-top:8px">Sem nenhuma cobrança (' + r.sem.length + ')</div>' + lista(r.sem, 0) +
       '<div class="eyebrow" style="margin-top:8px">Só com cobrança em aberto ou vencida (' + r.soAberto.length + ')</div>' + lista(r.soAberto, r.sem.length) +
-      '<div class="small muted">Bolsista, trancado ou quem paga por fora: toque em "Ignorar" para sair desta lista.</div>' +
+      '<div class="small muted">Para cada atleta, toque em "Classificar" e diga se é inativo, bolsista, trancado, pago em dinheiro ou de pagamento bimestral, trimestral ou semestral. Ele sai desta lista e do e-mail, e o motivo fica registrado.</div>' +
       '<div class="row" style="gap:8px"><button class="btn btn-sm" onclick="finSemCob()">Atualizar</button><button class="btn btn-sm" onclick="finSemEnvia()">Enviar e-mail agora</button></div>');
   }).catch(function (e) { app(finCab('sem', 'Sem cobrança') + '<div class="err">' + esc(e.message) + '</div>'); });
 }
 function finIgnora(i) {
   var x = S.fsem.sem.concat(S.fsem.soAberto)[i];
-  dlg('Ignorar ' + x.nome + ' nesta conferência? Ele não aparece mais aqui nem no e-mail.', { ok: 'Ignorar', input: 'Motivo (bolsista, trancado, paga por fora...)' }).then(function (v) {
-    if (v === false || v === null || v === undefined) return;
-    call('finIgnorar', { nome: x.nome, motivo: typeof v === 'string' ? v : '' }).then(function () { finSemCob(); }).catch(function (e) { aviso(e.message); });
-  });
+  var op = ['Inativo (saiu da equipe)', 'Bolsista', 'Trancado', 'Pago em dinheiro', 'Pagamento bimestral', 'Pagamento trimestral', 'Pagamento semestral'];
+  var o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = '<div class="dlg"><p><b>' + esc(x.nome) + '</b><br>Por que não tem cobrança? Ao classificar, ele sai desta lista e do e-mail.</p>' +
+    op.map(function (t, k) { return '<button type="button" class="btn" style="width:100%;margin-bottom:6px" data-k="' + k + '">' + esc(t) + '</button>'; }).join('') +
+    '<input id="fcm" type="text" placeholder="Outro motivo (escreva e toque em Outro)">' +
+    '<div class="row"><button type="button" class="btn btn-sm" id="fcn">Cancelar</button><button type="button" class="btn btn-sm btn-green" id="fco">Outro</button></div></div>';
+  document.body.appendChild(o);
+  function fim() { if (o.parentNode) o.parentNode.removeChild(o); }
+  function grava(m) { fim(); call('finIgnorar', { nome: x.nome, motivo: m }).then(function () { finSemCob(); }).catch(function (e) { aviso(e.message); }); }
+  Array.prototype.forEach.call(o.querySelectorAll('[data-k]'), function (bt) { bt.onclick = function () { grava(op[+bt.getAttribute('data-k')]); }; });
+  o.querySelector('#fcn').onclick = fim;
+  o.querySelector('#fco').onclick = function () { var t = (o.querySelector('#fcm').value || '').trim(); if (!t) { aviso('Escreva o motivo.'); return; } grava('Outro: ' + t); };
 }
 function finSemEnvia() {
   call('finSemPagtoEnviar', {}).then(function (r) { aviso(r.enviado ? 'E-mail enviado para beto@equipeblc.com.' : (r.msg || 'Nada para enviar.')); }).catch(function (e) { aviso(e.message); });
