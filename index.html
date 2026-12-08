@@ -5668,10 +5668,10 @@ function atlPhCompTri(d) {
   var MS = ['Natação', 'Bike', 'Corrida'], L = atlPhLinhas();
   ord.forEach(function (c) { c.tot = 0; c.n = 0; MS.forEach(function (m) { if (c.legs[m] && c.legs[m].tempo) { c.tot += c.legs[m].tempo; c.n++; } }); });
   var maxT = Math.max.apply(null, ord.map(function (c) { return c.tot; })) || 1;
-  var th = 'padding:6px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:top', w = 150 + ord.length * 190;
+  var th = 'padding:6px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:top', w = 90 + ord.length * 150;
   var h = '<div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn btn-sm" onclick="atlPhCmp(false)">← Voltar à lista</button><button type="button" class="btn btn-sm" onclick="atlPhLimpa()">Limpar seleção</button></div>';
   h += '<div class="card"><div class="small" style="margin-bottom:6px">Cada coluna é uma <b>prova inteira</b>. Abaixo, cada etapa tem a sua cor e o seu bloco: ' + MS.map(function (m) { return '<b style="color:' + ATL_PH_COR[m] + '">' + m + '</b>'; }).join(' · ') + '. A comparação com ✓ é sempre entre a mesma etapa de provas diferentes.</div><div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:' + w + 'px;width:100%">';
-  h += '<tr><td style="' + th + '"></td>' + ord.map(function (c) { return '<td style="' + th + ';min-width:170px"><b>' + esc(c.ev) + '</b><div class="small muted">' + atlDtBr(c.d) + '</div></td>'; }).join('') + '</tr>';
+  h += '<tr><td style="' + th + '"></td>' + ord.map(function (c) { return '<td style="' + th + ';min-width:140px"><b>' + esc(c.ev) + '</b><div class="small muted">' + atlDtBr(c.d) + '</div></td>'; }).join('') + '</tr>';
   /* resumo da prova */
   var tv = ord.map(function (c) { return c.tot || null; }), completo = ord.every(function (c) { return c.n === ord[0].n; }), mn = null;
   if (false && completo && tv.filter(function (v) { return v; }).length > 1) { mn = Math.min.apply(null, tv.filter(function (v) { return v; })); if (tv.every(function (v) { return v === mn; })) mn = null; }
@@ -5707,10 +5707,12 @@ function atlPhComparar(d) {
   if (ses.length && multi && ses.every(function (i) { return atlPhTipo(l0[i], l0) === 'Triatlo'; })) return atlPhCompTri(d);
   var l = d.provasHist || [], ids = Object.keys(ATL_PH.sel).map(Number).sort(function (a, b) { return l[b].d < l[a].d ? -1 : 1; }), R = ids.map(function (i) { return l[i]; });
   var igual = R.every(function (r) { return r.m === R[0].m; });
+  /* melhor ritmo (maior velocidade) na 1ª coluna, depois a 2ª melhor etc.; modalidades diferentes ficam por data */
+  if (igual) R.sort(function (a, b) { var x = atlPhVal(a, 'ritmo'), y = atlPhVal(b, 'ritmo'); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; return y - x; });
   var L = atlPhLinhas();
   var th = 'padding:6px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:top';
   var h = '<div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn btn-sm" onclick="atlPhCmp(false)">← Voltar à lista</button><button type="button" class="btn btn-sm" onclick="atlPhLimpa()">Limpar seleção</button></div>';
-  h += '<div class="card"><div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:' + (150 + R.length * 170) + 'px;width:100%"><tr><td style="' + th + '"></td>' + R.map(function (r) { return '<td style="' + th + ';min-width:150px"><b>' + esc(r.ev) + '</b><div class="small muted">' + atlDtBr(r.d) + '</div><div class="small" style="color:var(--green)">' + (atlPhTipo(r, l) === 'Triatlo' ? 'etapa de ' + esc(String(r.m).toLowerCase()) : 'prova de ' + esc(String(r.m).toLowerCase())) + '</div>' + (r.title && r.title !== r.ev ? '<div class="small muted">' + esc(r.title) + '</div>' : '') + '</td>'; }).join('') + '</tr>';
+  h += '<div class="card"><div style="overflow-x:auto"><table style="border-collapse:collapse;min-width:' + (90 + R.length * 125) + 'px;width:100%"><tr><td style="' + th + '"></td>' + R.map(function (r) { return '<td style="' + th + ';min-width:115px"><b>' + esc(r.ev) + '</b><div class="small muted">' + atlDtBr(r.d) + '</div><div class="small" style="color:var(--green)">' + (atlPhTipo(r, l) === 'Triatlo' ? 'etapa de ' + esc(String(r.m).toLowerCase()) : 'prova de ' + esc(String(r.m).toLowerCase())) + '</div>' + (r.title && r.title !== r.ev ? '<div class="small muted">' + esc(r.title) + '</div>' : '') + '</td>'; }).join('') + '</tr>';
   L.forEach(function (ln) {
     var vals = R.map(function (r) { return ln[2] ? ln[2](r) : null; }), best = null;
     if (ln[3] && igual && vals.filter(function (v) { return v !== null; }).length > 1) {
@@ -5726,7 +5728,7 @@ function atlPhComparar(d) {
 }
 function atlPhPagina(corpo) {
   corpo = corpo.replace(/<div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0"><button[^>]*>← Voltar à lista<\/button><button[^>]*>Limpar seleção<\/button><\/div>/, '');
-  corpo = corpo.split(';color:var(--muted);white-space:nowrap"').join(';color:var(--muted);white-space:nowrap;position:sticky;left:0;background:var(--bg)"');
+  corpo = corpo.split(';color:var(--muted);white-space:nowrap"').join(';color:var(--muted);white-space:normal;word-break:break-word;width:80px;min-width:80px;max-width:80px;font-size:12px;line-height:1.25;position:sticky;left:0;background:var(--bg)"');
   return '<div style="position:fixed;left:0;right:0;top:0;bottom:0;z-index:60;background:var(--bg);overflow:auto;padding:0 12px 40px">' +
     '<div style="position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)">' +
     '<button type="button" class="btn btn-sm" onclick="atlPhCmp(false)">← Provas</button><b style="letter-spacing:.18em;text-transform:uppercase;font-size:12px;color:var(--green)">Comparar provas</b>' +
