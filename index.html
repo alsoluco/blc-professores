@@ -5543,6 +5543,7 @@ function atlHms(s) { s = Math.round(s || 0); var h = Math.floor(s / 3600), m = M
 function atlPace(sec) { sec = Math.round(sec); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
 function atlDtBr(d) { return String(d).slice(8, 10) + '/' + String(d).slice(5, 7) + '/' + String(d).slice(0, 4); }
 function atlN1(v, c) { return v === null || v === undefined || isNaN(v) ? '–' : String(Math.round(v * Math.pow(10, c || 0)) / Math.pow(10, c || 0)).replace('.', ','); }
+function atlNf(v, c) { return v === null || v === undefined || isNaN(v) ? '–' : Number(v).toFixed(c).replace('.', ','); }
 function atlRitmoLeg(r) {
   if (!r.vAvg) return '–';
   if (r.m === 'Corrida') return atlPace(1000 / r.vAvg) + ' /km';
@@ -5643,13 +5644,13 @@ function atlPhLinhas() {
     ['Potência média (W)', function (r) { return r.pwAvg || '–'; }, function (r) { return nv(r.pwAvg); }, 1],
     ['Potência normalizada (W)', function (r) { return r.np || '–'; }, function (r) { return nv(r.np); }, 1],
     ['IF', function (r) { return atlN1(r.if, 2); }, function (r) { return nv(r.if); }, 0],
-    ['EF (eficiência)', function (r) { return r.ef ? atlN1(r.ef, 2) : '–'; }, function (r) { return nv(r.ef); }, 1],
+    ['EF (eficiência)', function (r) { return r.ef ? atlNf(r.ef, 2) : '–'; }, function (r) { return nv(r.ef); }, 1],
     ['FC média (bpm)', function (r) { return r.hrAvg || '–'; }, function (r) { return nv(r.hrAvg); }, -1],
     ['FC máxima (bpm)', function (r) { return r.hrMax || '–'; }, function (r) { return nv(r.hrMax); }, 0],
     ['Cadência média', function (r) { return r.cadAvg || '–'; }, function (r) { return nv(r.cadAvg); }, 0],
     ['Cadência máxima', function (r) { return r.cadMax || '–'; }, function (r) { return nv(r.cadMax); }, 0],
     ['Desacoplamento (drift)', function (r) { return r.desac === null || r.desac === undefined ? '–' : atlN1(r.desac, 1) + '%'; }, function (r) { return r.desac === null || r.desac === undefined ? null : Math.abs(r.desac); }, -1],
-    ['Índice de variabilidade', function (r) { return atlN1(r.vi, 2); }, function (r) { return nv(r.vi); }, -1],
+    ['Índice de variabilidade', function (r) { return atlNf(r.vi, 2); }, function (r) { return nv(r.vi); }, -1],
     ['Ganho de elevação', function (r) { return r.gan !== null && r.gan !== undefined ? r.gan + ' m' : '–'; }, function (r) { return nv(r.gan); }, 0],
     ['Perda de elevação', function (r) { return r.perd !== null && r.perd !== undefined ? r.perd + ' m' : '–'; }, function (r) { return nv(r.perd); }, 0],
     ['Temperatura', function (r) { return r.temp !== null && r.temp !== undefined ? r.temp + '°' : '–'; }, function (r) { return nv(r.temp); }, 0],
@@ -5737,7 +5738,7 @@ function atlPhPagina(corpo) {
 function atlPhAbre(i) { ATL_PH.ab[i] = !ATL_PH.ab[i]; var b = $('atlPhBox'); if (b) b.innerHTML = atlPhCorpo(AT.d); }
 function atlPhPainel(r) {
   var km = r.m === 'Natação' ? Math.round(r.dist) + ' m' : atlN1(r.dist / 1000, 2) + ' km';
-  var it = [['Distância', km], ['Tempo', atlHms(r.tempo)], ['Ritmo', atlRitmoLeg(r)], ['IF', atlN1(r.if, 2)], ['EF', r.ef ? atlN1(r.ef, 2) : '–'], ['FC média', r.hrAvg || '–'], ['FC máx.', r.hrMax || '–'], ['Cad. média', r.cadAvg || '–'], ['Cad. máx.', r.cadMax || '–'], ['Desacoplamento', r.desac === null || r.desac === undefined ? '–' : atlN1(r.desac, 1) + '%'], ['Índ. variab.', atlN1(r.vi, 2)], ['Ganho', r.gan !== null && r.gan !== undefined ? r.gan + ' m' : '–'], ['Perda', r.perd !== null && r.perd !== undefined ? r.perd + ' m' : '–'], ['Temperatura', r.temp !== null && r.temp !== undefined ? r.temp + '°' : '–']];
+  var it = [['Distância', km], ['Tempo', atlHms(r.tempo)], ['Ritmo', atlRitmoLeg(r)], ['IF', atlN1(r.if, 2)], ['EF', r.ef ? atlNf(r.ef, 2) : '–'], ['FC média', r.hrAvg || '–'], ['FC máx.', r.hrMax || '–'], ['Cad. média', r.cadAvg || '–'], ['Cad. máx.', r.cadMax || '–'], ['Desacoplamento', r.desac === null || r.desac === undefined ? '–' : atlN1(r.desac, 1) + '%'], ['Índ. variab.', atlNf(r.vi, 2)], ['Ganho', r.gan !== null && r.gan !== undefined ? r.gan + ' m' : '–'], ['Perda', r.perd !== null && r.perd !== undefined ? r.perd + ' m' : '–'], ['Temperatura', r.temp !== null && r.temp !== undefined ? r.temp + '°' : '–']];
   var h = '<div style="padding:10px 4px 6px"><div class="eyebrow">' + esc(r.ev) + (r.title && r.title !== r.ev ? ' · ' + esc(r.title) : '') + ' · ' + atlDtBr(r.d) + '</div>' +
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px 12px;margin:8px 0">' + it.map(function (x) { return '<div><div class="small muted">' + x[0] + '</div><div style="font-weight:600">' + x[1] + '</div></div>'; }).join('') + '</div>';
   if ((r.com || []).length) h += '<div style="margin:6px 0">' + r.com.map(function (c) { return '<div class="small" style="padding:4px 8px;border-left:3px solid var(--green);margin:3px 0;white-space:pre-wrap">' + esc(c) + '</div>'; }).join('') + '</div>';
@@ -5773,7 +5774,7 @@ function atlPhCorpo(d) {
     var r = x.r, aberto = !!P.ab[x.i];
     var km = r.m === 'Natação' ? Math.round(r.dist) + ' m' : atlN1(r.dist / 1000, 2) + ' km';
     var d2 = r.desac === null || r.desac === undefined ? '–' : atlN1(r.desac, 1) + '%';
-    var cel = ['<input type="checkbox" style="width:auto" ' + (P.sel[x.i] ? 'checked ' : '') + 'onclick="event.stopPropagation()" onchange="atlPhSel(' + x.i + ')" aria-label="Comparar esta prova">', atlDtBr(r.d), '<b>' + (aberto ? '▾ ' : '▸ ') + esc(r.ev) + '</b><span class="small muted" style="display:block">' + esc(x.t === 'Triatlo' ? r.m + ' · Triatlo' : r.m) + '</span>' + (x.t === 'Triatlo' ? '<span class="small" style="display:inline-block;color:var(--cyan);text-decoration:underline;margin-top:2px" onclick="event.stopPropagation();atlPhSelTri(' + x.i + ')">prova inteira</span>' : ''), km, atlHms(r.tempo), atlRitmoLeg(r), atlN1(r.if, 2), r.ef ? atlN1(r.ef, 2) : '–', r.hrAvg || '–', d2];
+    var cel = ['<input type="checkbox" style="width:auto" ' + (P.sel[x.i] ? 'checked ' : '') + 'onclick="event.stopPropagation()" onchange="atlPhSel(' + x.i + ')" aria-label="Comparar esta prova">', atlDtBr(r.d), '<b>' + (aberto ? '▾ ' : '▸ ') + esc(r.ev) + '</b><span class="small muted" style="display:block">' + esc(x.t === 'Triatlo' ? r.m + ' · Triatlo' : r.m) + '</span>' + (x.t === 'Triatlo' ? '<span class="small" style="display:inline-block;color:var(--cyan);text-decoration:underline;margin-top:2px" onclick="event.stopPropagation();atlPhSelTri(' + x.i + ')">prova inteira</span>' : ''), km, atlHms(r.tempo), atlRitmoLeg(r), atlN1(r.if, 2), r.ef ? atlNf(r.ef, 2) : '–', r.hrAvg || '–', d2];
     h += '<tr style="cursor:pointer' + (aberto ? ';background:rgba(0,255,255,.06)' : '') + '" onclick="atlPhAbre(' + x.i + ')">' + cel.map(function (c) { return '<td style="' + th + '">' + c + '</td>'; }).join('') + '</tr>';
     if (aberto) h += '<tr><td colspan="10" style="border-top:1px solid var(--line);padding:0 6px">' + atlPhPainel(r) + '</td></tr>';
   });
