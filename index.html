@@ -6320,6 +6320,14 @@ function atlDesenha() {
     (trava ? '<div class="err">Para continuar, responda o "Como me sinto" desta semana. Leva 1 minuto. O resto do app abre logo depois.</div>' : '<div class="row" style="gap:6px;flex-wrap:wrap">' + abas.map(function (a) { return '<button type="button" class="btn btn-sm' + (AT.aba === a[0] ? ' btn-green' : '') + '" onclick="atlAba(\'' + a[0] + '\')">' + a[1] + (a[2] ? ' (' + a[2] + ')' : '') + '</button>'; }).join('') + '</div>');
   var vazio = function (t) { return '<div class="card"><div class="muted small">' + t + '</div></div>'; };
   if (AT.aba === 'ini') {
+    /* v232: faixa "clique aqui para pagar" quando há cobrança aberta ou vencida */
+    var fb0 = AT.fin;
+    if (fb0 && fb0.liberado && fb0.links && fb0.links.length) {
+      var venc0 = fb0.links.filter(function (l) { return l.status === 'OVERDUE'; }).length, n0 = fb0.links.length;
+      h += '<div class="card" style="border:1px solid ' + (venc0 ? 'var(--red,#d92b2b)' : 'var(--green)') + '"><div class="small"><b>' + (n0 === 1 ? 'Você tem 1 pagamento em aberto' : 'Você tem ' + n0 + ' pagamentos em aberto') + '</b>' + (venc0 ? ' · <span style="color:var(--red,#d92b2b)">' + (venc0 === 1 ? '1 vencido' : venc0 + ' vencidos') + '</span>' : '') + '</div>' +
+        '<div class="small muted">' + fb0.links.slice(0, 3).map(function (l) { return finMoeda(l.valor) + ' · vence ' + esc(l.vencTxt) + (l.desc ? ' · ' + esc(l.desc) : ''); }).join('<br>') + '</div>' +
+        '<button type="button" class="btn btn-sm btn-green" onclick="atlAba(\'fin\')">Clique aqui para pagar</button></div>';
+    }
     h += '<div class="eyebrow" style="margin-top:6px">Próximas provas · até 1 ano</div>' + (d.proximas && d.proximas.length ? d.proximas.map(function (p) {
       var n = atlDias(p.data);
       return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3>' + esc(p.nome) + '</h3>' + (p.prioridade ? '<span class="tag' + (p.prioridade === 'A' ? ' g' : '') + '">Prova ' + esc(p.prioridade) + '</span>' : '') + '</div>' +
