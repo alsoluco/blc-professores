@@ -1225,8 +1225,16 @@ function frSaude() {
     e.appendChild(paEl('div', 'small muted', 'Leitura de ' + r.data.slice(8, 10) + '/' + r.data.slice(5, 7) + '. Os gráficos mostram a média de 7 dias, o valor do dia e a base de 4 semanas.'));
     e.appendChild(saTendBloco({ serie: r.serie, carga: r.carga, leitura: r.leitura }));
   };
-  if (FR.sau && FR.sau.id === FR.id) { mostra(FR.sau.r); return; }
-  call('fichaSaude', { id: FR.id }).then(function (r) { FR.sau = { id: FR.id, r: r }; mostra(r); })
+  var resumo = function (r) {
+    var e = $('fsau'); if (!e || !r || !r.tp) return;
+    var old = $('fsau-res'); if (old) old.parentNode.removeChild(old);
+    var d = document.createElement('div'); d.id = 'fsau-res'; d.innerHTML = '<div class="card"><div class="small muted">Carregando resumo de saúde…</div></div>'; e.parentNode.insertBefore(d, e.nextSibling);
+    var pinta = function (x) { var z = $('fsau-res'); if (z) z.innerHTML = atlSaudeResumo(x || {}); };
+    if (FR.sauRes && FR.sauRes.tp === r.tp) { pinta(FR.sauRes.r); return; }
+    call('atlResumo', { tp: r.tp }).then(function (x) { FR.sauRes = { tp: r.tp, r: x }; pinta(x); }).catch(function () { pinta({}); });
+  };
+  if (FR.sau && FR.sau.id === FR.id) { mostra(FR.sau.r); resumo(FR.sau.r); return; }
+  call('fichaSaude', { id: FR.id }).then(function (r) { FR.sau = { id: FR.id, r: r }; mostra(r); resumo(r); })
     .catch(function (er) { var e = $('fsau'); if (e) e.innerHTML = '<div class="eyebrow">O que ele andou fazendo</div><div class="muted small">Não consegui carregar: ' + esc(er.message) + '</div>'; });
 }
 function frDesenha() {
@@ -2669,6 +2677,7 @@ function rfAtleta(tp) {
   var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="rfLista()">← ' + esc(RF.gn) + '</button><div><div class="eyebrow">Resumo para feedback</div><h2 style="display:flex;align-items:center">' + rfBola(s.c) + esc(a.nome) + '</h2><div class="small muted">' + esc(s.t) + '</div></div>';
   /* provas */
+  h += '<div id="rf-trn"><div class="card"><div class="small muted">Carregando treino das últimas semanas…</div></div></div>';
   h += '<div id="rf-sau"><div class="card"><div class="small muted">Carregando saúde…</div></div></div>';
   h += '<div class="card"><div class="eyebrow">Provas</div>';
   var pv = (a.p || []).filter(function (p) { return p && p[0]; });
@@ -2722,6 +2731,7 @@ function rfAtleta(tp) {
   });
   h += '</div>';
   app(head(userBar()) + h + '</div>'); window.scrollTo(0, 0);
+  call('fichaSaude', { tp: tp }).then(function (r) { var e = document.getElementById('rf-trn'); if (!e) return; e.innerHTML = '<div class="card"><div class="eyebrow">Treino das últimas 6 semanas</div></div>'; e.firstChild.appendChild(frTreino(r && r.sem)); }).catch(function () { var e = document.getElementById('rf-trn'); if (e) e.innerHTML = '<div class="card"><div class="small muted">Não consegui carregar o treino das últimas semanas.</div></div>'; });
   call('atlResumo', { tp: tp }).then(function (r) { var e = document.getElementById('rf-sau'); if (e) e.innerHTML = atlSaudeResumo(r || {}); }).catch(function () { var e = document.getElementById('rf-sau'); if (e) e.innerHTML = atlSaudeResumo({}); });
 }
 
