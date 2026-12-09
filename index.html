@@ -5653,7 +5653,7 @@ function atlAvisoRelogio() {
 }
 function atlSaudeResumo(d) {
   var m = d.metodo;
-  if (!m) return '<div class="card" style="border-left:3px solid #9aa"><div class="eyebrow">Resumo da sua saúde' + atlQ('saudemetodo') + '</div><div class="small" style="line-height:1.5">Sem dados de saúde deste atleta na Metodologia de Saúde BLC (HRV de 60 dias, FC de repouso, Body Battery, sono, carga e temperatura). Por isso não há avaliação nem recomendação de saúde. Isto não é diagnóstico.</div>' + atlAvisoRelogio() + '</div>';
+  if (!m) return '<div class="card" style="border-left:3px solid #9aa"><div class="eyebrow">Resumo da sua saúde' + atlQ('saudemetodo') + '</div><div class="small" style="line-height:1.5">Sem dados de saúde deste atleta na Metodologia de Saúde BLC (HRV de 60 dias, FC de repouso, Body Battery, sono, carga e temperatura). Por isso não há avaliação nem recomendação de saúde. Isto não é diagnóstico.</div>' + atlAvisoRelogio() + (function () { try { return d.serie && d.serie.tem && d.serie.serie && d.serie.serie.d ? '<div class="eyebrow" style="margin-top:8px">Gráficos de recuperação</div>' + atlSaudeGraficos(d) : ''; } catch (e) { return ''; } })() + '</div>';
   var p = [], f1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); }, sg = function (v) { return (v > 0 ? '+' : '') + Math.round(v) + '%'; };
   var sr = d.serie && d.serie.tem && d.serie.serie ? d.serie.serie : null, b = sr && sr.base ? sr.base : {};
   if (m.h7 && m.hb) {
