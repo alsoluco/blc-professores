@@ -6334,7 +6334,7 @@ function atlDesenha() {
         '<div class="small muted">' + esc(p.data) + (p.tipo ? ' · ' + esc(p.tipo) : '') + '</div>' +
         (n !== null && n >= 0 ? '<div style="font-size:1.3rem;font-weight:600;color:var(--green)">' + (n === 0 ? 'É hoje!' : 'Faltam ' + n + ' dia' + (n === 1 ? '' : 's') + (n >= 7 ? ' · ' + Math.floor(n / 7) + ' semana' + (Math.floor(n / 7) === 1 ? '' : 's') + (n % 7 ? ' e ' + (n % 7) + ' dia' + (n % 7 === 1 ? '' : 's') : '') : '')) + '</div>' : '') +
         (p.objetivo ? '<div class="small"><span class="muted">Objetivo:</span> ' + esc(p.objetivo) + '</div>' : '<div class="small muted">Objetivo ainda não definido. Fale com o seu professor.</div>') + '</div>';
-    }).join('') : '<div class="card"><div class="muted small">Nenhuma prova cadastrada nos próximos 12 meses.</div></div>');
+    }).join('') : '<div class="card"><div class="muted small">Sem prova programada.</div></div>');
     var f0 = d.feedbacks[0];
     if (f0) h += '<div class="card"><div class="eyebrow">Último feedback · ' + fbFd(f0.ini) + ' a ' + fbFd(f0.fim) + '</div><div class="small" style="white-space:pre-wrap">' + esc(f0.msg.length > 320 ? f0.msg.slice(0, 320) + '…' : f0.msg) + '</div><button type="button" class="btn btn-sm" onclick="atlAba(\'fb\')">Ver feedback</button></div>';
     var ks = Object.keys(d.ficha || {});
