@@ -407,7 +407,7 @@ function menuAtualiza() {
     it('🧠 Insights e condutas', 'insightsTela()', S.aba2 === 'ins') +
     (S.perfil === 'Admin' || S.email === 'caioluanfarias1903@gmail.com' ? it('Limiares dos atletas', 'lzTela()', S.aba2 === 'lz') : '') +
     (S.perfil !== 'Admin' ? it('Feedback dos atletas', 'fbTela()', S.aba2 === 'fb') : '') +
-    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + grp('pn', 'Painel', S.aba2 === 'pnl') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Visão do atleta', 'atlVer()', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
+    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + grp('pn', 'Painel', S.aba2 === 'pnl') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Resumos para feedback', 'rfTela()', S.aba2 === 'rf') + it('Visão do atleta', 'atlVer()', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
     '<div class="dsec">Conta</div><div class="small muted">' + esc(S.nome) + '</div>' + it('Sair', 'sair()', false);
   }
   o.innerHTML = '<div class="dbg" onclick="menuFecha()"></div><nav class="dpn" aria-label="Menu">' +
@@ -2615,6 +2615,113 @@ function fbResumoDesenha() {
   app(head(userBar()) + h); window.scrollTo(0, 0);
 }
 function fbGrupo(gi) { FB.g = FB.g === gi ? null : gi; fbDesenha(); }
+/* ---------- Resumos para feedback (v234): menu de grupos e submenu de atletas, com semáforo ---------- */
+var RF = { d: null, rc: {}, gn: null };
+var RF_MODS = [['run', 'Corrida'], ['bike', 'Bike'], ['swim', 'Natação']];
+function rfErro(e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="rfTela()">Tentar de novo</button>'); }
+function rfTela() {
+  S.aba2 = 'rf'; app(head(userBar()) + '<div class="spin">Carregando grupos…</div>');
+  call('fbGrupos', {}).then(function (r) { RF.d = r.grupos || []; RF.d.forEach(function (g) { g.atletas.sort(fbCmp); }); rfGrupos(); }).catch(rfErro);
+}
+function rfGrupos() {
+  var h = '<div class="pa"><div><div class="eyebrow">Head coach</div><h2>Resumos para feedback</h2></div>' +
+    '<div class="small muted">Escolha o grupo e depois o atleta. Cada resumo mostra provas, últimas 3 semanas, longão com drift e comentários dos treinos. Os dados vêm da coleta diária do TrainingPeaks.</div>';
+  RF.d.forEach(function (g, gi) { h += '<div class="card"><button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="rfGrupo(' + gi + ')">' + esc(g.nome) + ' · ' + g.atletas.length + ' atletas</button></div>'; });
+  app(head(userBar()) + h + '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer></div>'); window.scrollTo(0, 0);
+}
+function rfGrupo(gi) {
+  var g = RF.d[gi]; RF.gn = g.nome;
+  if (RF.rc[g.nome]) { rfLista(); return; }
+  app(head(userBar()) + '<div class="spin">Montando os resumos de ' + esc(g.nome) + '…</div>');
+  call('fbResumo', { grupo: g.nome }).then(function (r) { r.atletas.sort(fbCmp); RF.rc[g.nome] = r; rfLista(); }).catch(rfErro);
+}
+/* semáforo: cumprimento do previsto na última semana fechada */
+function rfPct(w) { var h = fbSemH(w), pv = fbSemPv(w); return pv > 0 ? Math.round(h / pv * 100) : null; }
+function rfSem(a) {
+  var sm = a.sem || [], prev = sm.length > 1 ? sm[sm.length - 2] : null;
+  if (!prev) return { c: 'var(--muted)', t: 'sem semana anterior' };
+  var p = rfPct(prev);
+  if (p === null) return { c: 'var(--muted)', t: 'sem previsto na semana anterior' };
+  if (p < 50) return { c: '#ff5a5a', t: 'semana anterior: ' + p + '% do previsto' };
+  if (p < 80 || p > 130) return { c: '#ffc247', t: 'semana anterior: ' + p + '% do previsto' };
+  return { c: 'var(--green)', t: 'semana anterior: ' + p + '% do previsto' };
+}
+function rfBola(c) { return '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + c + ';margin-right:8px;flex:none"></span>'; }
+function rfLista() {
+  var r = RF.rc[RF.gn], h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="rfGrupos()">← Grupos</button><div><div class="eyebrow">Resumos para feedback</div><h2>' + esc(RF.gn) + '</h2></div>';
+  if (!r.atletas.length) h += '<div class="card"><div class="muted small">Ainda não tem resumo para este grupo.</div></div>';
+  else {
+    h += '<div class="small muted">Bolinha: verde 80 a 130% do previsto na semana anterior; amarela 50 a 79% ou acima de 130%; vermelha abaixo de 50%; cinza sem previsto. O ACWR entra no semáforo quando a coleta por modalidade estiver ligada.</div><div class="card"><div class="list">';
+    r.atletas.forEach(function (a) {
+      var s = rfSem(a);
+      h += '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><button type="button" class="btn btn-sm btn-line" style="flex:1;text-align:left;display:flex;align-items:center" onclick="rfAtleta(\'' + a.tp + '\')">' + rfBola(s.c) + '<span>' + esc(a.nome) + '<span class="small muted" style="display:block">' + esc(s.t) + '</span></span></button></div>';
+    });
+    h += '</div></div>';
+  }
+  app(head(userBar()) + h + '</div>'); window.scrollTo(0, 0);
+}
+function rfSemanas(n) { return n <= 0 ? 'esta semana' : (n === 1 ? 'falta 1 semana' : 'faltam ' + n + ' semanas'); }
+function rfAtleta(tp) {
+  var r = RF.rc[RF.gn], a = null; r.atletas.forEach(function (x) { if (x.tp === tp) a = x; });
+  if (!a) return;
+  var sm = (a.sem || []).slice(-3), cur = sm[sm.length - 1], ant = sm.length > 1 ? sm[sm.length - 2] : null, s = rfSem(a);
+  var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="rfLista()">← ' + esc(RF.gn) + '</button><div><div class="eyebrow">Resumo para feedback</div><h2 style="display:flex;align-items:center">' + rfBola(s.c) + esc(a.nome) + '</h2><div class="small muted">' + esc(s.t) + '</div></div>';
+  /* provas */
+  h += '<div class="card"><div class="eyebrow">Provas</div>';
+  var pv = (a.p || []).filter(function (p) { return p && p[0]; });
+  if (!pv.length) h += '<div class="small muted">Sem prova programada.</div>';
+  else pv.forEach(function (p) {
+    var dt = new Date(p[0] + 'T00:00:00'), n = Math.ceil((dt - hoje) / 604800000);
+    h += '<div style="padding:6px 0;border-top:1px solid var(--line)"><b>' + esc(p[1]) + '</b><div class="small muted">' + fbDm(p[0]) + ' · ' + rfSemanas(n) + '</div><div class="small">Objetivo: ' + (p[3] ? esc(String(p[3])) : '<span class="muted">não registrado no TrainingPeaks</span>') + '</div></div>';
+  });
+  h += '</div>';
+  /* últimas 3 semanas */
+  h += '<div class="card"><div class="eyebrow">Últimas 3 semanas · feito x previsto</div><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:300px;font-size:13px"><tr><td></td>' +
+    sm.map(function (w, i) { return '<td style="padding:4px 6px;color:var(--muted);white-space:nowrap">' + fbFd(w.ini) + ' a ' + fbFd(w.fim) + (i === sm.length - 1 ? '<br><span class="small">em andamento</span>' : '') + '</td>'; }).join('') + '</tr>';
+  RF_MODS.forEach(function (m) {
+    if (!sm.some(function (w) { return (w.m && w.m[m[0]]) || (w.pv && w.pv[m[0]]); })) return;
+    h += '<tr><td style="padding:6px;border-top:1px solid var(--line);font-weight:600">' + m[1] + '</td>' + sm.map(function (w) {
+      var f = w.m && w.m[m[0]] ? w.m[m[0]].h : 0, p = w.pv && w.pv[m[0]] ? w.pv[m[0]] : 0;
+      var pc = p > 0 ? Math.round(f / p * 100) + '%' : '–';
+      return '<td style="padding:6px;border-top:1px solid var(--line)"><b>' + pc + '</b><div class="small muted">' + fbHm(f) + (p > 0 ? ' de ' + fbHm(p) : '') + '</div></td>';
+    }).join('') + '</tr>';
+  });
+  h += '<tr><td style="padding:6px;border-top:1px solid var(--line);font-weight:600">Total</td>' + sm.map(function (w) { var f = fbSemH(w), p = fbSemPv(w); return '<td style="padding:6px;border-top:1px solid var(--line)"><b>' + (p > 0 ? Math.round(f / p * 100) + '%' : '–') + '</b><div class="small muted">' + fbHm(f) + (p > 0 ? ' de ' + fbHm(p) : '') + '</div></td>'; }).join('') + '</tr></table></div>';
+  h += '<div class="small muted" style="margin-top:6px">Tempo feito e previsto por modalidade (corrida, bike e natação). A semana em andamento ainda vai crescer.</div></div>';
+  /* intensidade */
+  h += '<div class="card"><div class="eyebrow">Intensidade (IF médio feito)</div>';
+  var temIF = false;
+  RF_MODS.forEach(function (m) {
+    var cel = sm.map(function (w) { var x = w.m && w.m[m[0]]; return x && x.if != null ? fbN(x.if, 2) : '–'; });
+    if (cel.every(function (c) { return c === '–'; })) return; temIF = true;
+    h += '<div style="padding:5px 0;border-top:1px solid var(--line)"><b>' + m[1] + '</b> <span class="muted">' + cel.join(' · ') + '</span></div>';
+  });
+  if (!temIF) h += '<div class="small muted">Sem treino com IF nas 3 semanas.</div>';
+  h += '<div class="small muted" style="margin-top:6px">Ordem: da semana mais antiga para a atual. O IF planejado e o ACWR por modalidade ainda não estão nesta base; entram na próxima etapa.</div></div>';
+  /* longão e drift (semana atual e anterior) */
+  h += '<div class="card"><div class="eyebrow">Corrida: longão e drift cardíaco</div>';
+  var tem = false;
+  [ant, cur].forEach(function (w) {
+    if (!w) return; var L = w.m && w.m.run && w.m.run.L; if (!L) return; tem = true;
+    h += '<div style="padding:6px 0;border-top:1px solid var(--line)"><div class="small muted">Semana de ' + fbFd(w.ini) + ' a ' + fbFd(w.fim) + '</div><b>' + esc(L.t) + '</b> · ' + fbFd(L.dia) + '<div class="small">' + fbN(L.d, 1) + ' km em ' + fbHm(L.h) + (L.rit ? ' · ritmo ' + fbPace(L.rit) + '/km' : '') + (L.if != null ? ' · IF ' + fbN(L.if, 2) : '') + '</div><div class="small">Drift: ' + fbDr(L.dr) + '</div></div>';
+  });
+  if (!tem) h += '<div class="small muted">Sem corrida nas duas semanas.</div>';
+  h += '</div>';
+  /* comentários (semana atual e anterior) */
+  h += '<div class="card"><div class="eyebrow">Comentários do atleta nos treinos</div>';
+  var ct = false;
+  [cur, ant].forEach(function (w) {
+    if (!w) return; var c = w.c || [];
+    h += '<div class="small muted" style="margin-top:8px">Semana de ' + fbFd(w.ini) + ' a ' + fbFd(w.fim) + (w === cur ? ' (atual)' : ' (anterior)') + '</div>';
+    if (!c.length) { h += '<div class="small muted">Sem comentários.</div>'; return; }
+    ct = true;
+    c.forEach(function (x) { h += '<div style="margin:6px 0;padding:6px 8px;border-left:3px solid var(--green);white-space:pre-wrap"><div class="small"><b>' + esc(x[1]) + '</b> · ' + fbFd(x[0]) + '</div>' + esc(x[3]) + '</div>'; });
+  });
+  h += '</div>';
+  app(head(userBar()) + h + '</div>'); window.scrollTo(0, 0);
+}
+
 function fbMarca(tp, v) { if (v) FB.sel[tp] = 1; else delete FB.sel[tp]; fbDesenha(); }
 function fbMarcaTodos(gi) { FB.d[gi].atletas.forEach(function (a) { FB.sel[a.tp] = 1; }); fbDesenha(); }
 function fbPedirGrupo(gi) { var g = FB.d[gi]; fbPedirLista(g.atletas.map(function (a) { return { grupo: g.nome, atleta: a.nome, tp: a.tp }; }), 'do grupo ' + g.nome); }
