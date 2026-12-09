@@ -2105,8 +2105,8 @@ function saTend(med, bomSobe) {
   var d = (b - a) / a * 100;
   if (Math.abs(d) < 3) return { dir: 'estável', txt: 'estável (' + (d > 0 ? '+' : '') + saFmt(d, '%') + ')', cor: 'inherit' };
   var sobe = d > 0, bom = (sobe === bomSobe);
-  if (bomSobe === null) return { dir: sobe ? 'subindo' : 'caindo', txt: (sobe ? 'subindo' : 'caindo') + ' (' + (d > 0 ? '+' : '') + saFmt(d, '%') + ' em 7 dias)', cor: 'inherit' };
-  return { dir: sobe ? 'subindo' : 'caindo', txt: (bom ? 'melhorando' : 'piorando') + ' (' + (d > 0 ? '+' : '') + saFmt(d, '%') + ' em 7 dias)', cor: bom ? 'var(--cyan)' : '#ff5a5a' };
+  if (bomSobe === null) return { dir: sobe ? 'subindo' : 'caindo', txt: (sobe ? 'subindo' : 'caindo') + ' (' + (d > 0 ? '+' : '') + saFmt(d, '%') + ' em ' + (med || []).length + ' dias)', cor: 'inherit' };
+  return { dir: sobe ? 'subindo' : 'caindo', txt: (bom ? 'melhorando' : 'piorando') + ' (' + (d > 0 ? '+' : '') + saFmt(d, '%') + ' em ' + (med || []).length + ' dias)', cor: bom ? 'var(--cyan)' : '#ff5a5a' };
 }
 function saGraf(tit, sr, key, base, cor) {
   var med = sr[key] || [], dia = sr[key + 'D'] || [], d = sr.d || [], n = d.length, vals = [];
@@ -2126,12 +2126,13 @@ function saGraf(tit, sr, key, base, cor) {
   med.forEach(function (v, i) { if (v == null) { ant = false; return; } p += (ant ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1) + ' '; ant = true; ult = i; });
   if (p) s += '<path d="' + p + '" fill="none" style="stroke:' + cor + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
   med.forEach(function (v, i) { if (v != null) s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (i === ult ? 4 : 2.4) + '" style="fill:' + cor + '"/>'; });
+  var muitos = n > 9;
   function ancora(i) { return i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle'); }
   var fmtN = function (v) { return Math.abs(v) >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString().replace('.', ','); };
   for (var i2 = 0; i2 < n; i2++) {
     var vm = med[i2], vd = dia[i2], dAcima = (vd != null && vm != null) ? (vd >= vm) : false;
-    if (vm != null) s += '<text x="' + X(i2).toFixed(1) + '" y="' + (Y(vm) + (dAcima ? 12 : -7)).toFixed(1) + '" font-size="' + (i2 === ult ? 10 : 9) + '" font-weight="700" text-anchor="' + ancora(i2) + '" style="fill:' + cor + '">' + fmtN(vm) + '</text>';
-    if (vd != null) s += '<text x="' + X(i2).toFixed(1) + '" y="' + (Y(vd) + (dAcima || vm == null ? -6 : 12)).toFixed(1) + '" font-size="8.5" text-anchor="' + ancora(i2) + '" fill="currentColor" opacity=".75">' + fmtN(vd) + '</text>';
+    if (vm != null && (!muitos || i2 === 0 || i2 === n - 1)) s += '<text x="' + X(i2).toFixed(1) + '" y="' + (Y(vm) + (dAcima ? 12 : -7)).toFixed(1) + '" font-size="' + (i2 === ult ? 10 : 9) + '" font-weight="700" text-anchor="' + ancora(i2) + '" style="fill:' + cor + '">' + fmtN(vm) + '</text>';
+    if (vd != null && !muitos) s += '<text x="' + X(i2).toFixed(1) + '" y="' + (Y(vd) + (dAcima || vm == null ? -6 : 12)).toFixed(1) + '" font-size="8.5" text-anchor="' + ancora(i2) + '" fill="currentColor" opacity=".75">' + fmtN(vd) + '</text>';
   }
   if (base != null) s += '<text x="' + (L + 2) + '" y="' + (Y(base) - 3).toFixed(1) + '" font-size="8.5" font-weight="700" text-anchor="start" fill="#e0a800">base ' + fmtN(base) + '</text>';
   [0, Math.floor((n - 1) / 2), n - 1].forEach(function (i, k, arr) { if (k && arr[k - 1] === i) return; s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" text-anchor="' + (i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle')) + '" fill="currentColor" opacity=".65">' + esc(d[i] || '') + '</text>'; });
@@ -5528,7 +5529,7 @@ function atlLimiares(d) {
   return h;
 }
 function atlHoras(w) { return (w.corH || 0) + (w.bikH || 0) + (w.natH || 0) + (w.outH || 0); }
-function atlLeit(chave, t) {
+function atlLeit(chave, t, nd) {
   var m = {
     hrv: ['O seu HRV caiu nos últimos 7 dias. O corpo pode estar ainda se recuperando: olhe o sono, o estresse e a carga da semana.', 'O seu HRV subiu nos últimos 7 dias. Bom sinal de recuperação.', 'O seu HRV está estável.'],
     rhr: ['A sua frequência cardíaca de repouso subiu nos últimos 7 dias. Pode ser cansaço, calor, pouco sono ou estresse.', 'A sua frequência cardíaca de repouso caiu nos últimos 7 dias. Bom sinal, se vier junto com boa energia.', 'A sua frequência cardíaca de repouso está estável.'],
@@ -5536,7 +5537,8 @@ function atlLeit(chave, t) {
     sono: ['Você está dormindo menos do que antes. Tente recuperar as horas de sono, principalmente em semana de treino pesado.', 'Você está dormindo mais do que antes. Ótimo para a recuperação.', 'O seu sono está estável.']
   }[chave];
   if (!m) return '';
-  return t.dir === 'sem dados' ? 'Ainda não há dados suficientes.' : (t.cor === '#ff5a5a' ? m[0] : (t.cor === 'var(--cyan)' ? m[1] : m[2]));
+  var r = t.dir === 'sem dados' ? 'Ainda não há dados suficientes.' : (t.cor === '#ff5a5a' ? m[0] : (t.cor === 'var(--cyan)' ? m[1] : m[2]));
+  return nd ? r.replace('últimos 7 dias', 'últimos ' + nd + ' dias') : r;
 }
 function atlGrafBox(tit, ajuda, t, graf, leit) {
   graf = '<div style="max-width:290px;margin:0 auto">' + graf + '</div>';
@@ -5591,7 +5593,7 @@ function atlSaudeGraficos(d) {
   var b = sr.base || {}, h = atlRecom(sr, S2) + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">';
   [['HRV (ms)', 'hrv', 'hrv', b.hrv, 'var(--cyan)', true], ['Frequência cardíaca de repouso (bpm)', 'rhr', 'fcr', b.rhr, '#ff8a3d', false], ['Energia: Body Battery máximo', 'bb', 'bb', b.bb, '#3ddc84', true]].concat(sr.sono ? [['Sono (horas por noite)', 'sono', 'sono', b.sono, '#6ea8ff', true]] : []).filter(function (c) { return (sr[c[1]] || []).some(function (v) { return v != null; }); }).forEach(function (c) {
     var t = saTend(sr[c[1]], c[5]);
-    h += atlGrafBox(c[0], c[2], t, saGraf(c[0], sr, c[1], c[3], c[4]), atlLeit(c[1], t));
+    h += atlGrafBox(c[0], c[2], t, saGraf(c[0], sr, c[1], c[3], c[4]), atlLeit(c[1], t, (sr.d || []).length));
   });
   if (sr.sem && sr.sem.length) {
     var n2 = sr.sem.length, comp = sr.sem[n2 - 2], bs = b.sem, pc = (comp != null && bs) ? Math.round((comp - bs) / bs * 100) : null;
@@ -5677,7 +5679,7 @@ function atlSaudeResumo(d) {
   var rot = v === 'Alerta' ? 'Atenção' : (v || 'Normal'), cor = v === 'Alerta' ? '#ff5a5a' : (v === 'Acompanhando' || v === 'Avaliar' ? '#e8c14a' : (v === 'Sem leitura' ? '#9aa' : '#3ddc84'));
   return '<div class="card" style="border-left:3px solid ' + cor + '"><div class="eyebrow">Resumo da sua saúde · leitura de ' + fbFd(m.data) + atlQ('saudemetodo') + '</div><div style="font-weight:700;color:' + cor + ';margin:2px 0 6px">' + esc(rot) + '</div>' +
     p.map(function (x) { return '<div class="small" style="line-height:1.5;margin-bottom:6px">' + x + '</div>'; }).join('') +
-    '<div class="small" style="line-height:1.5;padding:6px 8px;border-left:3px solid var(--cyan);margin-top:4px"><b>Leitura cruzada:</b> ' + esc(cr) + '</div>' + atlMetGraf(m) + atlAvisoRelogio() +
+    '<div class="small" style="line-height:1.5;padding:6px 8px;border-left:3px solid var(--cyan);margin-top:4px"><b>Leitura cruzada:</b> ' + esc(cr) + '</div>' + atlAvisoRelogio() +
     '<div class="small muted" style="margin-top:6px">Isto não é diagnóstico. Antes de mudar qualquer treino, fale com o seu professor.</div></div>';
 }
 function atlSaude(d) {
