@@ -5633,9 +5633,12 @@ function atlMetGraf(m) {
   g += '<text x="' + pl + '" y="' + (H - 4) + '" font-size="8" fill="#9aa">' + fbFd(s[0][0]) + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" text-anchor="end" font-size="8" fill="#9aa">' + fbFd(s[s.length - 1][0]) + '</text></svg>';
   return '<div style="margin-top:8px"><div class="small"><b>HRV nos últimos 60 dias</b></div>' + g + '<div class="small muted">Pontos: valor de cada dia. Linha: média de 7 dias. Tracejado: o seu normal dos 60 dias anteriores.</div></div>';
 }
+function atlAvisoRelogio() {
+  return '<div class="small" style="line-height:1.5;padding:6px 8px;border-left:3px solid #e8c14a;margin-top:6px"><b>Use o relógio, o anel ou a pulseira quase o dia todo, inclusive para dormir.</b> HRV, FC de repouso, Body Battery e sono só são medidos quando o equipamento está no corpo. Sem ele, o dado não existe; usado pouco ou frouxo, o dado pode sair errado e levar a uma avaliação de saúde errada. Quanto mais você usa, mais confiável fica a leitura da sua recuperação e melhor o seu professor ajusta o seu treino.</div>';
+}
 function atlSaudeResumo(d) {
   var m = d.metodo;
-  if (!m) return '<div class="card" style="border-left:3px solid #9aa"><div class="eyebrow">Resumo da sua saúde' + atlQ('saudemetodo') + '</div><div class="small" style="line-height:1.5">Sem dados de saúde deste atleta na Metodologia de Saúde BLC (HRV de 60 dias, FC de repouso, Body Battery, sono, carga e temperatura). Por isso não há avaliação nem recomendação de saúde. Isto não é diagnóstico.</div></div>';
+  if (!m) return '<div class="card" style="border-left:3px solid #9aa"><div class="eyebrow">Resumo da sua saúde' + atlQ('saudemetodo') + '</div><div class="small" style="line-height:1.5">Sem dados de saúde deste atleta na Metodologia de Saúde BLC (HRV de 60 dias, FC de repouso, Body Battery, sono, carga e temperatura). Por isso não há avaliação nem recomendação de saúde. Isto não é diagnóstico.</div>' + atlAvisoRelogio() + '</div>';
   var p = [], f1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); }, sg = function (v) { return (v > 0 ? '+' : '') + Math.round(v) + '%'; };
   var sr = d.serie && d.serie.tem && d.serie.serie ? d.serie.serie : null, b = sr && sr.base ? sr.base : {};
   if (m.h7 && m.hb) {
@@ -5674,7 +5677,7 @@ function atlSaudeResumo(d) {
   var rot = v === 'Alerta' ? 'Atenção' : (v || 'Normal'), cor = v === 'Alerta' ? '#ff5a5a' : (v === 'Acompanhando' || v === 'Avaliar' ? '#e8c14a' : (v === 'Sem leitura' ? '#9aa' : '#3ddc84'));
   return '<div class="card" style="border-left:3px solid ' + cor + '"><div class="eyebrow">Resumo da sua saúde · leitura de ' + fbFd(m.data) + atlQ('saudemetodo') + '</div><div style="font-weight:700;color:' + cor + ';margin:2px 0 6px">' + esc(rot) + '</div>' +
     p.map(function (x) { return '<div class="small" style="line-height:1.5;margin-bottom:6px">' + x + '</div>'; }).join('') +
-    '<div class="small" style="line-height:1.5;padding:6px 8px;border-left:3px solid var(--cyan);margin-top:4px"><b>Leitura cruzada:</b> ' + esc(cr) + '</div>' + atlMetGraf(m) +
+    '<div class="small" style="line-height:1.5;padding:6px 8px;border-left:3px solid var(--cyan);margin-top:4px"><b>Leitura cruzada:</b> ' + esc(cr) + '</div>' + atlMetGraf(m) + atlAvisoRelogio() +
     '<div class="small muted" style="margin-top:6px">Isto não é diagnóstico. Antes de mudar qualquer treino, fale com o seu professor.</div></div>';
 }
 function atlSaude(d) {
