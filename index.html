@@ -2668,6 +2668,7 @@ function rfAtleta(tp) {
   var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   var h = '<div class="pa"><button type="button" class="btn btn-sm btn-line" onclick="rfLista()">← ' + esc(RF.gn) + '</button><div><div class="eyebrow">Resumo para feedback</div><h2 style="display:flex;align-items:center">' + rfBola(s.c) + esc(a.nome) + '</h2><div class="small muted">' + esc(s.t) + '</div></div>';
   /* provas */
+  h += '<div id="rf-sau"><div class="card"><div class="small muted">Carregando saúde…</div></div></div>';
   h += '<div class="card"><div class="eyebrow">Provas</div>';
   var pv = (a.p || []).filter(function (p) { return p && p[0]; });
   if (!pv.length) h += '<div class="small muted">Sem prova programada.</div>';
@@ -2720,6 +2721,7 @@ function rfAtleta(tp) {
   });
   h += '</div>';
   app(head(userBar()) + h + '</div>'); window.scrollTo(0, 0);
+  call('atlResumo', { tp: tp }).then(function (r) { var e = document.getElementById('rf-sau'); if (e) e.innerHTML = atlSaudeResumo(r || {}); }).catch(function () { var e = document.getElementById('rf-sau'); if (e) e.innerHTML = atlSaudeResumo({}); });
 }
 
 function fbMarca(tp, v) { if (v) FB.sel[tp] = 1; else delete FB.sel[tp]; fbDesenha(); }
@@ -5632,17 +5634,22 @@ function atlMetGraf(m) {
   return '<div style="margin-top:8px"><div class="small"><b>HRV nos últimos 60 dias</b></div>' + g + '<div class="small muted">Pontos: valor de cada dia. Linha: média de 7 dias. Tracejado: o seu normal dos 60 dias anteriores.</div></div>';
 }
 function atlSaudeResumo(d) {
-  var m = d.metodo; if (!m) return '';
+  var m = d.metodo;
+  if (!m) return '<div class="card" style="border-left:3px solid #9aa"><div class="eyebrow">Resumo da sua saúde' + atlQ('saudemetodo') + '</div><div class="small" style="line-height:1.5">Sem dados de saúde deste atleta na Metodologia de Saúde BLC (HRV de 60 dias, FC de repouso, Body Battery, sono, carga e temperatura). Por isso não há avaliação nem recomendação de saúde. Isto não é diagnóstico.</div></div>';
   var p = [], f1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); }, sg = function (v) { return (v > 0 ? '+' : '') + Math.round(v) + '%'; };
   var sr = d.serie && d.serie.tem && d.serie.serie ? d.serie.serie : null, b = sr && sr.base ? sr.base : {};
   if (m.h7 && m.hb) {
     var ph = (m.h7 / m.hb - 1) * 100;
     p.push('<b>HRV:</b> a média de 7 dias é ' + Math.round(m.h7) + ' ms, ' + (m.eh === 'abaixo' ? sg(ph) + ' em relação ao seu normal dos últimos 60 dias (' + Math.round(m.hb) + ' ms): abaixo da sua faixa normal.' : (m.eh === 'acima' ? sg(ph) + ' em relação ao seu normal dos últimos 60 dias (' + Math.round(m.hb) + ' ms): acima da sua faixa normal, bom sinal.' : 'dentro do seu normal dos últimos 60 dias (' + Math.round(m.hb) + ' ms).')));
-  } else p.push('<b>HRV:</b> ainda não há leituras suficientes para avaliar (relógio fora do punho à noite ou dado ausente no TrainingPeaks). Sem a base de 60 dias a leitura de recuperação fica menos confiável.');
-  if (m.f7) p.push('<b>FC de repouso:</b> ' + Math.round(m.f7) + ' bpm na média de 7 dias, ' + (m.ef === 'piorando' ? 'acima do seu normal (sinal de cansaço, estresse ou calor).' : (m.ef === 'melhorando' ? 'abaixo do seu normal (sinal bom de recuperação).' : 'estável em relação ao seu normal.')));
-  if (m.eb) p.push('<b>Body Battery:</b> ' + (m.eb === 'piorando' ? 'a energia ao acordar está abaixo do seu normal.' : (m.eb === 'melhorando' ? 'a energia ao acordar está acima do seu normal.' : 'estável em relação ao seu normal.')));
-  if (sr && sr.sono) { var sv = sr.sono.filter(function (v) { return v != null; }), sl = sv.length ? sv[sv.length - 1] : null; if (sl !== null) p.push('<b>Sono:</b> ' + f1(sl) + ' h por noite na média de 7 dias' + (b.sono ? ' (seu normal: ' + f1(b.sono) + ' h)' + (sl < b.sono * 0.9 ? ', abaixo do normal.' : '.') : '.')); }
+  } else p.push('<b>HRV:</b> sem dados de HRV deste atleta (ou menos de 28 dias de leitura nos últimos 60). Sem a base de 60 dias não há avaliação de HRV. Relógio fora do punho à noite ou dado ausente no TrainingPeaks.');
+  if (!m.f7) p.push('<b>FC de repouso:</b> sem dados deste atleta.');
+  else p.push('<b>FC de repouso:</b> ' + Math.round(m.f7) + ' bpm na média de 7 dias, ' + (m.ef === 'piorando' ? 'acima do seu normal (sinal de cansaço, estresse ou calor).' : (m.ef === 'melhorando' ? 'abaixo do seu normal (sinal bom de recuperação).' : 'estável em relação ao seu normal.')));
+  if (!m.eb) p.push('<b>Body Battery:</b> sem dados deste atleta.');
+  else p.push('<b>Body Battery:</b> ' + (m.eb === 'piorando' ? 'a energia ao acordar está abaixo do seu normal.' : (m.eb === 'melhorando' ? 'a energia ao acordar está acima do seu normal.' : 'estável em relação ao seu normal.')));
+  if (!sr || !sr.sono) p.push('<b>Sono:</b> sem dados deste atleta.');
+  if (sr && sr.sono) { var sv = sr.sono.filter(function (v) { return v != null; }), sl = sv.length ? sv[sv.length - 1] : null; if (sl === null) p.push('<b>Sono:</b> sem dados deste atleta.'); else p.push('<b>Sono:</b> ' + f1(sl) + ' h por noite na média de 7 dias' + (b.sono ? ' (seu normal: ' + f1(b.sono) + ' h)' + (sl < b.sono * 0.9 ? ', abaixo do normal.' : '.') : '.')); }
   var w = atlMetSemana(d);
+  if (m.ctl === null && !w) p.push('<b>Carga de treino:</b> sem dados de carga deste atleta' + (m.leitura && /Carga não calculada/.test(m.leitura) ? ' (carga não calculada: IF acima de 1,2 em muitos treinos, limiar a revisar).' : '.'));
   if (m.ctl !== null || w) {
     var c = '<b>Carga de treino:</b> ';
     if (w) c += 'a última semana completa (' + fbFd(w.comp.sem) + ') somou TSS ' + (w.comp.tss !== null && w.comp.tss !== undefined ? Math.round(w.comp.tss) : '--') + (w.pc !== null ? ', ' + sg(w.pc) + ' em relação à média das semanas anteriores (' + Math.round(w.mt) + '): ' + (w.pc >= 20 ? 'carga alta.' : (w.pc <= -20 ? 'carga baixa.' : 'carga parecida com a sua média.')) : '.');
@@ -5650,7 +5657,8 @@ function atlSaudeResumo(d) {
     if (m.ctl !== null) c += ' Estado físico: condicionamento (CTL) ' + f1(m.ctl) + ', fadiga (ATL) ' + f1(m.atl) + ', forma (TSB) ' + f1(m.tsb) + (m.rp !== null ? ', condicionamento ' + (m.rp > 0 ? 'subiu ' : 'variou ') + f1(m.rp) + ' em 7 dias.' : '.');
     p.push(c);
   }
-  if (sr && !sr.tempSem && (sr.temp || []).some(function (v) { return v != null; })) {
+  if (!sr || sr.tempSem || !(sr.temp || []).some(function (v) { return v != null; })) p.push('<b>Temperatura dos treinos:</b> sem dados deste atleta (o relógio não registra temperatura).');
+  else {
     var tv = sr.temp.filter(function (v) { return v != null; }), ta = tv.reduce(function (a, v) { return a + v; }, 0) / tv.length;
     p.push('<b>Temperatura dos treinos (7 dias):</b> média de ' + f1(ta) + ' °C. Em dia quente a FC sobe e o ritmo cai; guie-se pelo esforço.');
   }
