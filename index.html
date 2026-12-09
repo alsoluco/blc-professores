@@ -2666,7 +2666,7 @@ function rfLista() {
     h += '<div class="small muted">Bolinha: verde 80 a 130% do previsto na semana anterior; amarela 50 a 79% ou acima de 130%; vermelha abaixo de 50%; cinza sem previsto. O ACWR entra no semáforo quando a coleta por modalidade estiver ligada.</div><div class="card"><div class="list">';
     r.atletas.forEach(function (a) {
       var s = rfSem(a);
-      h += '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><button type="button" class="btn btn-sm btn-line" style="flex:1;text-align:left;display:flex;align-items:center" onclick="rfAtleta(\'' + a.tp + '\')">' + rfBola(s.c) + '<span>' + esc(a.nome) + '<span class="small muted" style="display:block">' + esc(s.t) + '</span></span></button></div>';
+      h += '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><button type="button" class="btn btn-sm btn-line" style="flex:1;text-align:left;display:flex;align-items:center" onclick="rfAtleta(\'' + a.tp + '\')">' + rfBola(s.c) + '<span>' + esc(a.nome) + '<span class="small muted" style="display:block">' + esc(s.t) + '</span><span class="small muted" style="display:block">' + (a.at ? 'atualizado em ' + esc(a.at) : 'sem data de atualização') + '</span></span></button></div>';
     });
     h += '</div></div>';
   }
