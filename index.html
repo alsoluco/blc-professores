@@ -5607,6 +5607,68 @@ function atlSaudeGraficos(d) {
   }
   return h;
 }
+function atlMetSemana(d) {
+  var sem = d.semanas || [], n = sem.length; if (!n) return null;
+  var t = new Date(); var dow = (t.getDay() + 6) % 7; t.setDate(t.getDate() - dow);
+  var seg = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+  var cur = sem[n - 1].sem >= seg, ic = cur ? n - 2 : n - 1; if (ic < 0) return null;
+  var comp = sem[ic], ant = sem.slice(Math.max(0, ic - 4), ic), mt = ant.length ? ant.reduce(function (a, w) { return a + (w.tss || 0); }, 0) / ant.length : 0;
+  return { cur: cur, comp: comp, mt: mt, pc: (mt > 0 && comp.tss !== null && comp.tss !== undefined) ? (comp.tss - mt) / mt * 100 : null, atual: cur ? sem[n - 1] : null };
+}
+function atlMetGraf(m) {
+  var s = (m.ser || []).filter(function (r) { return r[1] != null || r[4] != null; });
+  if (s.length < 5) return '';
+  var W = 300, H = 120, pl = 28, pr = 6, pt = 8, pb = 18, vs = [];
+  s.forEach(function (r) { if (r[1] != null) vs.push(r[1]); if (r[4] != null) vs.push(r[4]); }); if (m.hb) vs.push(m.hb);
+  var mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs), pad = (mx - mn) * 0.12 || 1; mn -= pad; mx += pad;
+  var X = function (i) { return pl + i * (W - pl - pr) / (s.length - 1); }, Y = function (v) { return pt + (mx - v) * (H - pt - pb) / (mx - mn); };
+  var g = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="HRV dos últimos 60 dias">';
+  if (m.hb) g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(m.hb).toFixed(1) + '" y2="' + Y(m.hb).toFixed(1) + '" stroke="#e8c14a" stroke-width="1" stroke-dasharray="4 3"/><text x="' + (W - pr) + '" y="' + (Y(m.hb) - 3).toFixed(1) + '" text-anchor="end" font-size="8" fill="#e8c14a">seu normal ' + Math.round(m.hb) + '</text>';
+  g += '<text x="2" y="' + (pt + 6) + '" font-size="8" fill="#9aa">' + Math.round(mx) + '</text><text x="2" y="' + (H - pb) + '" font-size="8" fill="#9aa">' + Math.round(mn) + '</text>';
+  s.forEach(function (r, i) { if (r[1] != null) g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(r[1]).toFixed(1) + '" r="1.6" fill="#7fdcff" opacity=".55"/>'; });
+  var pts = []; s.forEach(function (r, i) { if (r[4] != null) pts.push(X(i).toFixed(1) + ',' + Y(r[4]).toFixed(1)); });
+  if (pts.length > 1) g += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--cyan)" stroke-width="2"/>';
+  g += '<text x="' + pl + '" y="' + (H - 4) + '" font-size="8" fill="#9aa">' + fbFd(s[0][0]) + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" text-anchor="end" font-size="8" fill="#9aa">' + fbFd(s[s.length - 1][0]) + '</text></svg>';
+  return '<div style="margin-top:8px"><div class="small"><b>HRV nos últimos 60 dias</b></div>' + g + '<div class="small muted">Pontos: valor de cada dia. Linha: média de 7 dias. Tracejado: o seu normal dos 60 dias anteriores.</div></div>';
+}
+function atlSaudeResumo(d) {
+  var m = d.metodo; if (!m) return '';
+  var p = [], f1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); }, sg = function (v) { return (v > 0 ? '+' : '') + Math.round(v) + '%'; };
+  var sr = d.serie && d.serie.tem && d.serie.serie ? d.serie.serie : null, b = sr && sr.base ? sr.base : {};
+  if (m.h7 && m.hb) {
+    var ph = (m.h7 / m.hb - 1) * 100;
+    p.push('<b>HRV:</b> a média de 7 dias é ' + Math.round(m.h7) + ' ms, ' + (m.eh === 'abaixo' ? sg(ph) + ' em relação ao seu normal dos últimos 60 dias (' + Math.round(m.hb) + ' ms): abaixo da sua faixa normal.' : (m.eh === 'acima' ? sg(ph) + ' em relação ao seu normal dos últimos 60 dias (' + Math.round(m.hb) + ' ms): acima da sua faixa normal, bom sinal.' : 'dentro do seu normal dos últimos 60 dias (' + Math.round(m.hb) + ' ms).')));
+  } else p.push('<b>HRV:</b> ainda não há leituras suficientes para avaliar (relógio fora do punho à noite ou dado ausente no TrainingPeaks). Sem a base de 60 dias a leitura de recuperação fica menos confiável.');
+  if (m.f7) p.push('<b>FC de repouso:</b> ' + Math.round(m.f7) + ' bpm na média de 7 dias, ' + (m.ef === 'piorando' ? 'acima do seu normal (sinal de cansaço, estresse ou calor).' : (m.ef === 'melhorando' ? 'abaixo do seu normal (sinal bom de recuperação).' : 'estável em relação ao seu normal.')));
+  if (m.eb) p.push('<b>Body Battery:</b> ' + (m.eb === 'piorando' ? 'a energia ao acordar está abaixo do seu normal.' : (m.eb === 'melhorando' ? 'a energia ao acordar está acima do seu normal.' : 'estável em relação ao seu normal.')));
+  if (sr && sr.sono) { var sv = sr.sono.filter(function (v) { return v != null; }), sl = sv.length ? sv[sv.length - 1] : null; if (sl !== null) p.push('<b>Sono:</b> ' + f1(sl) + ' h por noite na média de 7 dias' + (b.sono ? ' (seu normal: ' + f1(b.sono) + ' h)' + (sl < b.sono * 0.9 ? ', abaixo do normal.' : '.') : '.')); }
+  var w = atlMetSemana(d);
+  if (m.ctl !== null || w) {
+    var c = '<b>Carga de treino:</b> ';
+    if (w) c += 'a última semana completa (' + fbFd(w.comp.sem) + ') somou TSS ' + (w.comp.tss !== null && w.comp.tss !== undefined ? Math.round(w.comp.tss) : '--') + (w.pc !== null ? ', ' + sg(w.pc) + ' em relação à média das semanas anteriores (' + Math.round(w.mt) + '): ' + (w.pc >= 20 ? 'carga alta.' : (w.pc <= -20 ? 'carga baixa.' : 'carga parecida com a sua média.')) : '.');
+    if (w && w.atual) c += ' A semana atual está em andamento (TSS ' + Math.round(w.atual.tss || 0) + ' até agora).';
+    if (m.ctl !== null) c += ' Estado físico: condicionamento (CTL) ' + f1(m.ctl) + ', fadiga (ATL) ' + f1(m.atl) + ', forma (TSB) ' + f1(m.tsb) + (m.rp !== null ? ', condicionamento ' + (m.rp > 0 ? 'subiu ' : 'variou ') + f1(m.rp) + ' em 7 dias.' : '.');
+    p.push(c);
+  }
+  if (sr && !sr.tempSem && (sr.temp || []).some(function (v) { return v != null; })) {
+    var tv = sr.temp.filter(function (v) { return v != null; }), ta = tv.reduce(function (a, v) { return a + v; }, 0) / tv.length;
+    p.push('<b>Temperatura dos treinos (7 dias):</b> média de ' + f1(ta) + ' °C. Em dia quente a FC sobe e o ritmo cai; guie-se pelo esforço.');
+  }
+  var alta = /alta|subindo/.test(m.car), v = m.estado, cr = '';
+  if (v === 'Bom sinal') cr = 'Carga ' + (alta ? 'alta ou subindo' : 'em curso') + ' com a recuperação melhorando é o melhor sinal: o seu corpo está absorvendo bem o treino. Pode seguir o plano.';
+  else if (v === 'Acompanhando' && m.eh === 'abaixo') cr = alta ? 'O HRV está abaixo do seu normal e a sua carga explica isso: é uma queda esperada. Siga o plano com atenção ao sono e à alimentação.' : 'O HRV está abaixo do seu normal e a sua carga de treino não explica isso. Pode ser sono, estresse, trabalho ou perda de condicionamento. Se algo diferente está acontecendo, conte ao seu professor.';
+  else if (v === 'Acompanhando') cr = 'O HRV está dentro do normal, mas a FC de repouso subiu. Vamos observar mais 2 a 3 dias; priorize o sono.';
+  else if (v === 'Alerta') cr = 'A sua recuperação está incompleta. Priorize o sono, reduza a intensidade se estiver cansado e fale com o seu professor antes de fazer treinos fortes.';
+  else if (v === 'Avaliar') cr = 'O HRV está abaixo do normal com a FC de repouso melhorando e carga alta. Pode ser um corpo muito condicionado; o seu professor vai avaliar com você.';
+  else if (v === 'Recuperado') cr = 'O seu HRV voltou ao normal depois de alguns dias de atenção. Boa recuperação.';
+  else if (v === 'Sem leitura') cr = 'Ainda não dá para avaliar a sua recuperação por falta de leituras de HRV. Use o relógio no punho à noite, todos os dias.' + (m.tsb !== null && m.tsb <= -30 ? ' Atenção: a sua carga recente está muito alta (forma ' + f1(m.tsb) + '); preste atenção ao descanso.' : '');
+  else cr = 'Os seus sinais estão estáveis e sem alteração em relação ao seu normal.';
+  var rot = v === 'Alerta' ? 'Atenção' : (v || 'Normal'), cor = v === 'Alerta' ? '#ff5a5a' : (v === 'Acompanhando' || v === 'Avaliar' ? '#e8c14a' : (v === 'Sem leitura' ? '#9aa' : '#3ddc84'));
+  return '<div class="card" style="border-left:3px solid ' + cor + '"><div class="eyebrow">Resumo da sua saúde · leitura de ' + fbFd(m.data) + atlQ('saudemetodo') + '</div><div style="font-weight:700;color:' + cor + ';margin:2px 0 6px">' + esc(rot) + '</div>' +
+    p.map(function (x) { return '<div class="small" style="line-height:1.5;margin-bottom:6px">' + x + '</div>'; }).join('') +
+    '<div class="small" style="line-height:1.5;padding:6px 8px;border-left:3px solid var(--cyan);margin-top:4px"><b>Leitura cruzada:</b> ' + esc(cr) + '</div>' + atlMetGraf(m) +
+    '<div class="small muted" style="margin-top:6px">Isto não é diagnóstico. Antes de mudar qualquer treino, fale com o seu professor.</div></div>';
+}
 function atlSaude(d) {
   var a = d.saudeAt, sem = d.semanas || [], h = '', u = sem[sem.length - 1], ant = sem.slice(0, -1), mh = ant.length ? ant.reduce(function (t, w) { return t + atlHoras(w); }, 0) / ant.length : 0, mt = ant.length ? ant.reduce(function (t, w) { return t + (w.tss || 0); }, 0) / ant.length : 0;
   var pc = function (x) { return x === null || x === undefined ? '--' : (x > 0 ? '+' : '') + x.toFixed(0) + '%'; };
@@ -5617,7 +5679,8 @@ function atlSaude(d) {
         ? '<b>Seu corpo está pedindo menos.</b> Se estiver muito cansado, troque o treino de hoje por descanso ou, no máximo, 30 a 40 minutos bem leves (Z1/Z2). Durma bem, hidrate-se e se alimente direito. Se o treino for forte, reduza o volume ou a intensidade.'
         : '<b>Sinal de atenção.</b> Faça o treino com o ritmo guiado pela sensação. Se as pernas estiverem pesadas, fique na zona leve e corte o que for tiro. Priorize o sono.') + '</div></div>';
   } else h += '<div class="card"><div class="small"><b>Sem sinal de alerta nos últimos 7 dias.</b> Seus dados de recuperação estão dentro do esperado.</div></div>';
-  if (u) h += '<div class="card"><div class="eyebrow">Carga da semana de ' + fbFd(u.sem) + atlQ('saudemetodo') + '</div><div class="small">Volume de treino: <b>' + atlHoras(u).toFixed(1) + ' h</b>' + (mh ? '<br>Média anterior de volume de treino: <b>' + mh.toFixed(1) + ' h</b>' : '') + '<br>Carga de treino (TSS): <b>' + (u.tss !== null ? Math.round(u.tss) : '--') + '</b>' + (mt ? '<br>Média anterior de carga de treino (TSS): <b>' + Math.round(mt) + '</b>' : '') + '</div><div class="small muted" style="margin-top:8px;line-height:1.5">Avaliamos a sua semana comparando você com você mesmo: o treino da semana (horas e TSS) contra o que você costuma fazer, e o HRV, a FC de repouso, o Body Battery e o sono contra o seu normal dos últimos 2 meses. Carga alta com recuperação boa é o melhor sinal. Carga baixa com HRV caindo é um sinal para conversarmos. Toque no ? para ver como funciona.</div></div>';
+  if (u) h += '<div class="card"><div class="eyebrow">Carga da semana de ' + fbFd(u.sem) + (atlMetSemana(d) && atlMetSemana(d).cur ? ' (em andamento)' : '') + atlQ('saudemetodo') + '</div><div class="small">Volume de treino: <b>' + atlHoras(u).toFixed(1) + ' h</b>' + (mh ? '<br>Média anterior de volume de treino: <b>' + mh.toFixed(1) + ' h</b>' : '') + '<br>Carga de treino (TSS): <b>' + (u.tss !== null ? Math.round(u.tss) : '--') + '</b>' + (mt ? '<br>Média anterior de carga de treino (TSS): <b>' + Math.round(mt) + '</b>' : '') + '</div><div class="small muted" style="margin-top:8px;line-height:1.5">Avaliamos a sua semana comparando você com você mesmo: o treino da semana (horas e TSS) contra o que você costuma fazer, e o HRV, a FC de repouso, o Body Battery e o sono contra o seu normal dos últimos 2 meses. Carga alta com recuperação boa é o melhor sinal. Carga baixa com HRV caindo é um sinal para conversarmos. Toque no ? para ver como funciona.</div></div>';
+  h += atlSaudeResumo(d);
   h += '<div class="eyebrow" style="margin-top:6px">Gráficos de recuperação</div>' + atlSaudeGraficos(d);
   if (d.saude && d.saude.length) h += '<div class="eyebrow" style="margin-top:6px">Mensagens do seu professor</div>' + d.saude.map(function (x) { return '<div class="card"><div class="eyebrow">' + esc(x.quando) + '</div><div class="small" style="white-space:pre-wrap">' + esc(x.texto) + '</div></div>'; }).join('');
   return h + '<div class="small muted">Isto não é diagnóstico.</div>';
