@@ -5591,7 +5591,7 @@ function atlSaudeGraficos(d) {
   var S2 = d.serie && d.serie.tem ? d.serie : null, sr = S2 ? S2.serie : null;
   if (!sr || !sr.d) return atlSaudeSemanal(d);
   var b = sr.base || {}, h = atlRecom(sr, S2) + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">';
-  [['HRV (ms)', 'hrv', 'hrv', b.hrv, 'var(--cyan)', true], ['Frequência cardíaca de repouso (bpm)', 'rhr', 'fcr', b.rhr, '#ff8a3d', false], ['Energia: Body Battery máximo', 'bb', 'bb', b.bb, '#3ddc84', true]].concat(sr.sono ? [['Sono (horas por noite)', 'sono', 'sono', b.sono, '#6ea8ff', true]] : []).filter(function (c) { return (sr[c[1]] || []).some(function (v) { return v != null; }); }).forEach(function (c) {
+  [['HRV (ms): média de 7 dias; linha amarela = o seu normal dos últimos 60 dias', 'hrv', 'hrv', (d.metodo && d.metodo.hb) ? d.metodo.hb : b.hrv, 'var(--cyan)', true], ['Frequência cardíaca de repouso (bpm)', 'rhr', 'fcr', b.rhr, '#ff8a3d', false], ['Energia: Body Battery máximo', 'bb', 'bb', b.bb, '#3ddc84', true]].concat(sr.sono ? [['Sono (horas por noite)', 'sono', 'sono', b.sono, '#6ea8ff', true]] : []).filter(function (c) { return (sr[c[1]] || []).some(function (v) { return v != null; }); }).forEach(function (c) {
     var t = saTend(sr[c[1]], c[5]);
     h += atlGrafBox(c[0], c[2], t, saGraf(c[0], sr, c[1], c[3], c[4]), atlLeit(c[1], t, (sr.d || []).length));
   });
