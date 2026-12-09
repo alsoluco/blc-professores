@@ -1157,12 +1157,12 @@ function frCombo(rot, defs) {
 function frExpert(r, e) {
   var sem = r.sem, rot = sem.map(function (x) { return x.s.slice(8, 10) + '/' + x.s.slice(5, 7); });
   var c1 = function (v, d) { return v == null ? '–' : (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toString().replace('.', ','); };
-  var h1 = function (v) { return c1(v, 1) + ' h'; }, k1 = function (v) { return Math.round(v) + ' km'; }, i0 = function (v) { return String(Math.round(v)); };
+  var h1 = function (v) { return frHm(v); }, k1 = function (v) { return Math.round(v) + ' km'; }, i0 = function (v) { return String(Math.round(v)); };
   var box = function (t, sub, svg) { var k = paEl('div', ''); k.style.cssText = 'border:1px solid var(--line,#ccc);border-radius:10px;padding:8px'; k.innerHTML = '<div style="font-size:.78rem;font-weight:700">' + t + '</div>' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + svg; return k; };
   var th = function (t) { return '<th style="padding:3px 4px">' + t + '</th>'; }, td = function (t) { return '<td align="center" style="padding:3px 4px">' + t + '</td>'; };
   var t = '<div style="overflow-x:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:.78rem;white-space:nowrap"><tr><th align="left" style="padding:3px 4px">Semana (seg.)</th>' + th('Corrida km') + th('Ritmo') + th('Horas') + th('TSS') + th('HRV') + th('FC rep.') + th('Sono (h)') + th('Body batt.') + '</tr>';
   var vsAnt = function (i) { return frAcwr(sem, 'ch', i); };
-  sem.map(function (x, i) { return { x: x, i: i }; }).reverse().forEach(function (q) { var x = q.x; t += '<tr style="border-top:1px solid var(--line,#ccc)"><td style="padding:3px 4px">' + esc(x.s.slice(8, 10) + '/' + x.s.slice(5, 7)) + '</td>' + td(x.ck ? c1(x.ck, 1) : '–') + td(x.cp > 0 ? frPf(x.cp) : '–') + td((x.ch ? c1(x.ch, 1) : '–') + vsAnt(q.i)) + td(x.tss == null ? '–' : i0(x.tss)) + td(x.hrv == null ? '–' : c1(x.hrv, 0)) + td(x.fc == null ? '–' : c1(x.fc, 0)) + td(x.sono == null ? '–' : c1(x.sono, 1)) + td(x.bb == null ? '–' : c1(x.bb, 0)) + '</tr>'; });
+  sem.map(function (x, i) { return { x: x, i: i }; }).reverse().forEach(function (q) { var x = q.x; t += '<tr style="border-top:1px solid var(--line,#ccc)"><td style="padding:3px 4px">' + esc(x.s.slice(8, 10) + '/' + x.s.slice(5, 7)) + '</td>' + td(x.ck ? c1(x.ck, 1) : '–') + td(x.cp > 0 ? frPf(x.cp) : '–') + td(frHm(x.ch) + vsAnt(q.i)) + td(x.tss == null ? '–' : i0(x.tss)) + td(x.hrv == null ? '–' : c1(x.hrv, 0)) + td(x.fc == null ? '–' : c1(x.fc, 0)) + td(x.sono == null ? '–' : frHm(x.sono)) + td(x.bb == null ? '–' : c1(x.bb, 0)) + '</tr>'; });
   var tb = paEl('div', ''); tb.innerHTML = t + '</table></div><div class="small muted" style="margin-top:4px">HRV, FC de repouso, sono e Body Battery são a média dos dias da semana com dado. A semana atual conta só até hoje. O número ao lado das horas é o ACWR: horas da semana ÷ média das 4 semanas anteriores (precisa de pelo menos 3 semanas anteriores). Verde = 0,80 a 1,30 (faixa ideal), laranja = 1,30 a 1,50, vermelho = acima de 1,50, azul = abaixo de 0,80. * = semana em andamento (tende a ficar menor). Se o atleta usa Garmin e também Whoop ou Oura, só valem os dados do Whoop/Oura.</div>'; e.appendChild(tb);
   var g = paEl('div', ''); g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px';
   var vz = function (k) { return sem.map(function (x) { return x[k]; }); }, pos = function (k) { return sem.some(function (x) { return x[k] != null && x[k] > 0; }); };
@@ -1187,12 +1187,13 @@ function frExpert(r, e) {
     dt.appendChild(saTendBloco({ serie: sr, carga: r.carga, leitura: r.leitura })); e.appendChild(dt);
   }
 }
+function frHm(h) { if (h == null || !(h > 0)) return '–'; var m = Math.round(h * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); }
 function frTreino(sem) {
   var w = paEl('div', ''), box = function (t, sub, svg) { var k = paEl('div', ''); k.style.cssText = 'border:1px solid var(--line,#ccc);border-radius:10px;padding:8px'; k.innerHTML = '<div style="font-size:.78rem;font-weight:700">' + t + '</div>' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + svg; return k; };
   if (!sem || !sem.length) { w.appendChild(paEl('div', 'muted small', 'Ainda não há o resumo de treino das últimas semanas deste atleta (tempo, quilômetros e ritmo). Ele é preenchido pela leitura diária do TrainingPeaks.')); return w; }
   var rot = sem.map(function (x) { return x.s.slice(8, 10) + '/' + x.s.slice(5, 7); }), sum = function (k) { var t = 0; sem.forEach(function (x) { t += x[k] || 0; }); return t; };
   var tri = (sum('bh') + sum('nh')) > 0.5;
-  var h1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ',') + ' h'; }, k1 = function (v) { return Math.round(v) + ' km'; };
+  var h1 = function (v) { return frHm(v); }, k1 = function (v) { return Math.round(v) + ' km'; };
   var g = paEl('div', ''); g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:6px';
   if (!tri) {
     g.appendChild(box('Tempo correndo por semana', '', frBarras(rot, [{ v: sem.map(function (x) { return x.ch; }), cor: '#3ddc84' }], h1, 'Tempo correndo')));
@@ -1211,7 +1212,7 @@ function frTreino(sem) {
   var ac = function (k, i) { return vs(k, i).replace(/^\s+/, '') || '<span class="muted">–</span>'; };
   var grp = function (t, n) { return '<th colspan="' + n + '" style="padding:3px 4px;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:#3ddc84">' + t + '</th>'; };
   var t = '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:.78rem">' + (tri ? '<tr><th></th>' + grp('Corrida', 4) + grp('Bike', 3) + grp('Natação', 2) + '</tr>' : '') + '<tr><th align="left" style="padding:3px 4px">Semana</th>' + (tri ? cab('Horas') + cab('% prescrito') + cab('ACWR') + cab('Km') + cab('Horas') + cab('% prescrito') + cab('ACWR') + cab('Metros') + cab('% prescrito') : cab('Horas') + cab('% prescrito') + cab('ACWR') + cab('Km') + cab('Ritmo')) + '</tr>';
-  sem.map(function (x, i) { return { x: x, i: i }; }).reverse().forEach(function (q) { var x = q.x, i = q.i, ult = i === sem.length - 1; t += '<tr style="border-top:1px solid var(--line,#ccc)"><td style="padding:3px 4px">' + esc(x.s.slice(8, 10) + '/' + x.s.slice(5, 7)) + (ult ? '*' : '') + '</td>' + (tri ? cel(f1(x.ch)) + cel(pcc(x.ch, x.pr)) + cel(ac('ch', i)) + cel(f1(x.ck)) + cel(f1(x.bh)) + cel(pcc(x.bh, x.pb)) + cel(ac('bh', i)) + cel(x.nm ? Math.round(x.nm) : '–') + cel(pcc(x.nh, x.pn)) : cel(f1(x.ch)) + cel(pcc(x.ch, x.pr)) + cel(ac('ch', i)) + cel(f1(x.ck)) + cel(pf(x.cp))) + '</tr>'; });
+  sem.map(function (x, i) { return { x: x, i: i }; }).reverse().forEach(function (q) { var x = q.x, i = q.i, ult = i === sem.length - 1; t += '<tr style="border-top:1px solid var(--line,#ccc)"><td style="padding:3px 4px">' + esc(x.s.slice(8, 10) + '/' + x.s.slice(5, 7)) + (ult ? '*' : '') + '</td>' + (tri ? cel(frHm(x.ch)) + cel(pcc(x.ch, x.pr)) + cel(ac('ch', i)) + cel(f1(x.ck)) + cel(frHm(x.bh)) + cel(pcc(x.bh, x.pb)) + cel(ac('bh', i)) + cel(x.nm ? Math.round(x.nm) : '–') + cel(pcc(x.nh, x.pn)) : cel(frHm(x.ch)) + cel(pcc(x.ch, x.pr)) + cel(ac('ch', i)) + cel(f1(x.ck)) + cel(pf(x.cp))) + '</tr>'; });
   t += '</table></div><div class="small muted" style="margin-top:4px">% prescrito = o que o atleta fez ÷ o que o treinador prescreveu na semana (horas; verde = 90% ou mais, laranja = 70 a 89%, vermelho = abaixo de 70%; – = sem prescrição). ACWR = horas da semana ÷ média das 4 semanas anteriores (precisa de pelo menos 3 semanas anteriores): verde 0,80 a 1,30, laranja 1,30 a 1,50, vermelho acima de 1,50, azul abaixo de 0,80. * = semana em andamento.</div>';
   var tb = paEl('div', ''); tb.innerHTML = t; w.appendChild(tb);
   return w;
@@ -2566,7 +2567,7 @@ function fbHorasGraf(a) {
   var ser = nm.map(function (k) { return { v: sem.map(function (w) { return hv(w, k); }), cor: k[2], nome: k[0] }; });
   if (!ser.some(function (x) { return x.v.some(function (v) { return v > 0; }); })) return '';
   var rot = sem.map(function (w) { return fbFd(w.ini); });
-  var h1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ',') + ' h'; };
+  var h1 = function (v) { return frHm(v); };
   var leg = ser.filter(function (x) { return x.v.some(function (v) { return v > 0; }); }).map(function (x) { return '<span style="color:' + x.cor + '">■</span> ' + x.nome; }).join(' ');
   return '<div style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)"><div style="color:var(--green);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Horas de treino por semana</div><div class="small" style="margin:4px 0">' + leg + '</div>' + frBarras(rot, ser, h1, 'Horas de treino por semana') + '<div class="small muted">A última barra é a semana em andamento, por isso tende a ficar menor.</div></div>';
 }
