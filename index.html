@@ -12,7 +12,10 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>BLC · Professores</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#000;--panel:rgba(255,255,255,.035);--panel-2:rgba(255,255,255,.06);--line:rgba(255,255,255,.14);--fg:#fff;--text:rgba(255,255,255,.92);--muted:rgba(255,255,255,.74);--green:#00ff00;--cyan:#00ffff;--font:'Montserrat','Segoe UI',system-ui,-apple-system,Arial,sans-serif;color-scheme:dark}
@@ -546,7 +549,7 @@ function sair(silencioso) {
   if (S.token && !silencioso) { try { var pt = ''; try { pt = localStorage.getItem('blc_pt') || ''; localStorage.removeItem('blc_pt'); } catch (e) {} call('logout', { pt: pt }); } catch (e) {} }
   badgeIcone(0); S.pushTentou = false;
   S.token = null; S.nome = ''; S.perfil = ''; S.email = ''; S.troca = false; S.mural = null;
-  try { ['blc_t', 'blc_n', 'blc_p', 'blc_e'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+  try { ['blc_t', 'blc_n', 'blc_p', 'blc_e', 'blc_atlc'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
   (eraAtl ? telaLoginAtleta : telaLogin)(silencioso ? 'Sessão expirada. Entre de novo.' : '');
 }
 
@@ -5302,9 +5305,24 @@ function telaLoginAtleta(msg, etapa, email, ok) {
   };
 }
 function atlTela() {
-  app(atlHead() + '<div class="spin">Carregando…</div>', true);
-  call('atlResumo', AT.prev ? { tp: AT.prev.tp } : {}).then(function (r) { AT.d = r; AT.fin = null; atlDesenha(); atlFinCarrega(); })
-    .catch(function (e) { if (S.token) app(atlHead() + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="atlTela()">Tentar de novo</button>', true); });
+  /* v246: abre na hora com a última cópia guardada neste aparelho e atualiza em segundo plano; o financeiro sai em paralelo */
+  var prev = AT.prev, pay = prev ? { tp: prev.tp } : {}, cp = null;
+  if (!prev) { try { var raw = localStorage.getItem('blc_atlc'); if (raw) { var o = JSON.parse(raw); if (o && o.e === S.email && o.d) cp = o; } } catch (e) { cp = null; } }
+  var rawIni = cp ? JSON.stringify(cp.d) : null;
+  if (cp) { AT.d = cp.d; AT.fin = null; atlDesenha(); } else { app(atlHead() + '<div class="spin">Carregando…</div>', true); }
+  var finP = call('atlFinanceiro', pay).catch(function () { return null; });
+  call('atlResumo', pay).then(function (r) {
+    if (!prev) { try { localStorage.setItem('blc_atlc', JSON.stringify({ e: S.email, d: r })); } catch (e) {} }
+    var mudou = !cp || JSON.stringify(r) !== rawIni;
+    AT.d = r; AT.fin = null;
+    if (mudou) {
+      var t = $('atlTx') ? $('atlTx').value : null, p = $('atlPeso') ? $('atlPeso').value : null;
+      atlDesenha();
+      if (t !== null && $('atlTx')) $('atlTx').value = t; if (p !== null && $('atlPeso')) $('atlPeso').value = p;
+    }
+    var d0 = AT.d;
+    finP.then(function (f) { if (AT.d !== d0 || !f) return; AT.fin = f; if (f.liberado || f.classe) atlDesenha(); });
+  }).catch(function (e) { if (cp) return; if (S.token) app(atlHead() + '<div class="err">' + esc(e.message) + '</div><button class="btn" onclick="atlTela()">Tentar de novo</button>', true); });
 }
 function atlAba(a) { AT.aba = a; atlDesenha(); }
 function atlFinCarrega() {
@@ -5811,7 +5829,7 @@ function atlBeEnvia() {
   if (!String(pe).trim()) return aviso('Informe o seu peso em kg.');
   $('atlBeBt').disabled = true;
   call('atlBemEstar', { energia: B.e, cansaco: B.c, sono: B.s, motivacao: B.m, estresse: B.x, dor: B.dor, semDor: B.semDor, doenca: Object.keys(B.doe).filter(function (k) { return B.doe[k]; }), hidratacao: B.hi, alimentacao: B.al, ciclo: B.ciclo, peso: pe, texto: tx }).then(function (r) {
-    atlBeZera(); AT.aba = 'ini';
+    atlBeZera(); AT.aba = 'ini'; try { localStorage.removeItem('blc_atlc'); } catch (e) {}
     return aviso((r.urgente ? 'Enviado. Como você marcou dor forte ou sintoma, procure o seu professor e, se piorar, um médico.' : 'Enviado. Obrigado!') + (r.nota ? ' Sua nota da semana: ' + String(r.nota).replace('.', ',') + ' (' + atlFaixaTxt(r.nota) + ').' : ''));
   }).then(atlTela).catch(function (e) { if ($('atlBeBt')) $('atlBeBt').disabled = false; aviso(e.message); });
 }
