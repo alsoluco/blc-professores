@@ -4795,6 +4795,9 @@ function pgGera() {
   call('finPagGrupo', PG.todos ? { todos: true, mes: PG.mes } : { grupos: gs, mes: PG.mes }).then(function (r) { PG.r = r; pgDesenha(); })
     .catch(function (e) { PG.r = null; pgDesenha(false, e.message); });
 }
+/* Repasse ao Caio: os valores vêm do servidor (aba RepasseCaio da planilha), só para o head coach, e só quando o grupo escolhido é apenas o Caio */
+function repAtivo(r) { return !!(r && r.repasseAtivo); }
+function repLinhas(r) { return { v: r.linhas.map(function (l) { return l.repasse; }), total: r.repasseTotal || 0, sem: r.repasseSem || [] }; }
 function pgDesenha(sem, erro) {
   var mesSel = '';
   try { var el = document.getElementById('pgM'); if (el) PG.mes = el.value; } catch (e) {}
@@ -4807,16 +4810,17 @@ function pgDesenha(sem, erro) {
   if (erro) h += '<div class="card"><p class="err">' + esc(erro) + '</p></div>';
   var r = sem ? PG.r : PG.r;
   if (r && !erro) {
+    var REP = repAtivo(r) ? repLinhas(r) : null;
     var td = 0, tp = 0, pend = 0, sc = 0;
     r.linhas.forEach(function (l) { td += l.devido; tp += l.pago; if (l.situacao === 'Vencida' || l.situacao === 'Em aberto') pend++; if (!l.tipo) sc++; });
     h += '<div class="card" style="overflow-x:auto"><div class="muted" style="margin-bottom:6px">' + esc(r.grupos.length > 6 ? 'Vários grupos' : r.grupos.join(', ')) + ' · vencimento em ' + asMesNome(r.mes) + ' · ' + r.atletas + ' atletas · atualizado ' + esc(r.atualizadoEm) + '</div>'
       + '<div class="small" style="margin-bottom:8px">Deveriam pagar <b>' + finMoeda(td) + '</b> · pagaram <b>' + finMoeda(tp) + '</b> · cobranças em aberto ou vencidas: <b>' + pend + '</b> · sem cobrança no mês: <b>' + sc + '</b></div>'
-      + '<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:880px"><tr style="text-align:left"><th>Atleta</th><th>Tipo</th><th>O que é</th><th>Venc.</th><th>Deveria</th><th>Pagou</th><th>Data pgto</th><th>Situação</th><th>Observação</th></tr>';
-    r.linhas.forEach(function (l) {
+      + '<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:880px"><tr style="text-align:left"><th>Atleta</th><th>Tipo</th><th>O que é</th><th>Venc.</th><th>Deveria</th><th>Pagou</th><th>Data pgto</th><th>Situação</th><th>Observação</th>' + (REP ? '<th>Repasse Caio</th>' : '') + '</tr>';
+    r.linhas.forEach(function (l, ri) {
       var cor = l.situacao === 'Pago' ? '#4ade80' : (l.situacao === 'Vencida' ? '#f87171' : (l.situacao === 'Em aberto' ? '#fbbf24' : 'inherit'));
-      h += '<tr style="border-top:1px solid rgba(128,128,128,.25);vertical-align:top"><td style="padding:5px 4px">' + esc(l.nome) + (r.grupos.length > 1 ? '<div class="muted" style="font-size:10px">' + esc(l.grupo) + '</div>' : '') + '</td><td>' + esc(l.tipo) + '</td><td>' + esc(l.oque) + '</td><td>' + esc(l.venc) + '</td><td>' + (l.tipo ? finMoeda(l.devido) : '') + '</td><td>' + (l.tipo ? finMoeda(l.pago) : '') + '</td><td>' + esc(l.dataPag) + '</td><td style="color:' + cor + '">' + esc(l.situacao) + '</td><td>' + esc(l.obs) + '</td></tr>';
+      h += '<tr style="border-top:1px solid rgba(128,128,128,.25);vertical-align:top"><td style="padding:5px 4px">' + esc(l.nome) + (r.grupos.length > 1 ? '<div class="muted" style="font-size:10px">' + esc(l.grupo) + '</div>' : '') + '</td><td>' + esc(l.tipo) + '</td><td>' + esc(l.oque) + '</td><td>' + esc(l.venc) + '</td><td>' + (l.tipo ? finMoeda(l.devido) : '') + '</td><td>' + (l.tipo ? finMoeda(l.pago) : '') + '</td><td>' + esc(l.dataPag) + '</td><td style="color:' + cor + '">' + esc(l.situacao) + '</td><td>' + esc(l.obs) + '</td>' + (REP ? '<td>' + (REP.v[ri] === '' ? '<span class="err">sem valor</span>' : (REP.v[ri] == null ? '' : finMoeda(REP.v[ri]))) + '</td>' : '') + '</tr>';
     });
-    h += '</table></div><button class="btn btn-green" onclick="pgBaixar()">Baixar planilha (Excel)</button>';
+    h += '</table>' + (REP ? '<div style="margin-top:10px"><b>Repasse total ao Caio: ' + finMoeda(REP.total) + '</b>' + (REP.sem.length ? '<div class="err small">Sem valor de repasse: ' + esc(REP.sem.join(', ')) + '. Avise o Beto para cadastrar.</div>' : '') + '</div>' : '') + '</div><button class="btn btn-green" onclick="pgBaixar()">Baixar planilha (Excel)</button>';
   }
   app(h, true);
 }
@@ -4864,7 +4868,14 @@ function pgBaixar() {
   var r = PG.r; if (!r) return;
   var cab = ['Atleta', 'Grupo', 'Tipo', 'O que é', 'Vencimento', 'Valor que deveria pagar', 'Valor que pagou', 'Data do pagamento', 'Situação', 'Observação'];
   var ln = r.linhas.map(function (l) { return [l.nome, l.grupo, l.tipo, l.oque, l.venc, l.tipo ? l.devido : '', l.tipo ? l.pago : '', l.dataPag, l.situacao, l.obs]; });
-  var bl = xlsxMonta(cab, ln, [30, 16, 30, 40, 12, 16, 16, 16, 22, 50], [5, 6], 'Venc ' + r.mes);
+  var larg = [30, 16, 30, 40, 12, 16, 16, 16, 22, 50], moeda = [5, 6];
+  if (repAtivo(r)) {
+    var R = repLinhas(r); cab.push('Repasse ao Caio (R$)');
+    ln.forEach(function (l, i) { l.push(R.v[i] == null ? '' : (R.v[i] === '' ? 'sem valor' : R.v[i])); });
+    ln.push(['TOTAL DO REPASSE', '', '', '', '', '', '', '', '', '', R.total]);
+    larg.push(20); moeda.push(10);
+  }
+  var bl = xlsxMonta(cab, ln, larg, moeda, 'Venc ' + r.mes);
   var nomeG = r.grupos.length > 3 ? 'varios_grupos' : r.grupos.join('_').replace(/[^\w]+/g, '_');
   var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'Pagamentos_' + nomeG + '_venc_' + r.mes + '.xlsx';
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
