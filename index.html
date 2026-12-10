@@ -424,7 +424,7 @@ function dlg(msg, opts) {
   return new Promise(function (resolve) {
     var o = document.createElement('div');
     o.className = 'ov';
-    o.innerHTML = '<div class="dlg"><p>' + esc(msg) + '</p>' + (opts.input ? '<input id="dlgi" type="text" placeholder="' + esc(opts.input) + '" value="' + esc(opts.value || '') + '">' : '') +
+    o.innerHTML = '<div class="dlg"><p>' + esc(msg) + '</p>' + (opts.input ? (opts.date ? '<input id="dlgi" type="date" max="' + esc(opts.max || '') + '" value="' + esc(opts.value || '') + '" style="color-scheme:dark;cursor:pointer" onclick="try{this.showPicker()}catch(e){}" aria-label="' + esc(opts.input) + '">' : '<input id="dlgi" type="text" placeholder="' + esc(opts.input) + '" value="' + esc(opts.value || '') + '">') : '') +
       '<div class="row">' + (opts.cancel === false ? '' : '<button class="btn btn-sm" id="dlgn">Cancelar</button>') + '<button class="btn btn-sm btn-green" id="dlgy">' + esc(opts.ok || 'OK') + '</button></div></div>';
     document.body.appendChild(o);
     function fim(v) { document.body.removeChild(o); resolve(v); }
@@ -4866,10 +4866,10 @@ function asDataBr(t) {
 }
 function asBaixa(i) {
   var x = (AS.lista || [])[i]; if (!x || !x.link) { aviso('Não achei a cobrança. Atualize a tela.'); return; }
-  dlg('Marcar como PAGA a cobrança de ' + x.nome + ' (' + finMoeda(x.valor) + ', venceu ' + x.venc + ')? No Asaas ela passa para "Recebida em dinheiro" com a data que você informar. Isso não gera cobrança nem e-mail ao atleta.', { ok: 'Dar baixa no Asaas', input: 'Data do pagamento (dd/mm/aaaa)' }).then(function (v) {
-    if (v === null || v === false) return;
-    var d = asDataBr(v);
-    if (!d) { aviso('Data inválida. Escreva assim: 24/11/2026.'); return; }
+  dlg('Marcar como PAGA a cobrança de ' + x.nome + ' (' + finMoeda(x.valor) + ', venceu ' + x.venc + ')? No Asaas ela passa para "Recebida em dinheiro" com a data que você escolher no calendário. Isso não gera cobrança nem e-mail ao atleta.', { ok: 'Dar baixa no Asaas', input: 'Data do pagamento (escolha no calendário)', date: true, max: (function () { var h = new Date(); return h.getFullYear() + '-' + finP2(h.getMonth() + 1) + '-' + finP2(h.getDate()); })() }).then(function (v0) {
+    if (v0 === null || v0 === false) return;
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(String(v0 || '')) ? v0 : '', v = d ? d.split('-').reverse().join('/') : '';
+    if (!d) { aviso('Escolha a data do pagamento no calendário (toque no campo ou no ícone do calendário).'); return; }
     call('asaasBaixa', { link: x.link, data: d }).then(function (r) { aviso('Baixa feita no Asaas: ' + x.nome + ', ' + finMoeda(r.valor) + ', pago em ' + String(v).trim() + '.').then(function () { painelAsaas(AS.mes, true); }); }).catch(function (e) { aviso(e.message); });
   });
 }
