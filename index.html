@@ -4522,7 +4522,7 @@ function cvEnvia2() {
 var FP = { filtro: 'todos' };
 function finSub(sec) {
   function b(k, t, f) { return '<button class="btn btn-sm' + (sec === k ? ' btn-green' : '') + '" onclick="' + f + '">' + t + '</button>'; }
-  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">' + b('asaas', 'Cobranças', 'painelAsaas()') + b('provas', 'Provas e eventos', 'finProvas()') + b('prod', 'Venda de produtos', 'finProdutos()') + b('sem', 'Sem cobrança', 'finSemCob()') + '</div>';
+  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">' + b('asaas', 'Cobranças', 'painelAsaas()') + b('provas', 'Provas e eventos', 'finProvas()') + b('prod', 'Venda de produtos', 'finProdutos()') + b('sem', 'Sem cobrança', 'finSemCob()') + b('grp', 'Pagamentos por grupo', 'finPagGrupo()') + '</div>';
 }
 function finCab(sec, titulo) {
   return head(userBar()) + '<button class="back" onclick="inicio()">← Mensagens</button><div><div class="eyebrow">Head coach</div><h2>Financeiro <em>' + titulo + '</em></h2></div>' + painelTabs('fin') + finSub(sec);
@@ -4767,6 +4767,62 @@ function finProdutos(atualizar) {
 /* ---------- financeiro (só head coach): somente Asaas ao vivo ---------- */
 function finP2(n) { return (n < 10 ? '0' : '') + n; }
 function finMoeda(v) { if (v === null || v === undefined || v === '') return ''; var n = Number(v); return isFinite(n) ? 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.') : esc(v || ''); }
+/* ---------- Pagamentos por grupo (v247+): quanto cada atleta do grupo pagou no mês, quanto devia, data; baixa em planilha ---------- */
+var PG = { grupo: '', mes: '', r: null };
+function pgMesAnt() { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function pgDt(d) { var p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+function finPagGrupo(grupo, mes) {
+  S.aba = 'fin'; S.aba2 = 'pnl';
+  PG.mes = mes || PG.mes || pgMesAnt();
+  if (grupo !== undefined) PG.grupo = grupo;
+  app(finCab('grp', 'Pagamentos por grupo') + '<div class="spin">Buscando no Asaas…</div>');
+  call('finPagGrupo', { grupo: PG.grupo, mes: PG.mes }).then(function (r) {
+    if (!PG.grupo) { PG.grupos = r.grupos || []; PG.r = null; return pgDesenha(); }
+    PG.r = r; pgDesenha();
+  }).catch(function (e) { app(finCab('grp', 'Pagamentos por grupo') + '<div class="card"><p>' + esc(e.message) + '</p></div>'); });
+}
+function pgMeses() {
+  var o = [], d = new Date(); d.setDate(1);
+  for (var i = 0; i < 12; i++) { var v = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); o.push('<option value="' + v + '"' + (v === PG.mes ? ' selected' : '') + '>' + asMesNome(v) + '</option>'); d.setMonth(d.getMonth() - 1); }
+  return o.join('');
+}
+function pgDesenha() {
+  var h = finCab('grp', 'Pagamentos por grupo');
+  var gs = PG.grupos || [];
+  h += '<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">'
+    + '<select id="pgG" onchange="finPagGrupo(this.value, document.getElementById(\'pgM\').value)">' + '<option value="">Escolha o grupo…</option>' + gs.map(function (g) { return '<option value="' + esc(g.grupo) + '"' + (g.grupo === PG.grupo ? ' selected' : '') + '>' + esc(g.grupo) + ' (' + g.qtd + ')</option>'; }).join('') + '</select>'
+    + '<select id="pgM" onchange="finPagGrupo(document.getElementById(\'pgG\').value, this.value)">' + pgMeses() + '</select></div></div>';
+  var r = PG.r;
+  if (!r) h += '<div class="card"><p class="muted">Escolha o grupo e o mês. O app lê o Asaas ao vivo (só leitura, nada é alterado).</p></div>';
+  else {
+    var tp = 0, td = 0, ta = 0;
+    h += '<div class="card" style="overflow-x:auto"><div class="muted" style="margin-bottom:8px">' + esc(r.grupo) + ' · ' + asMesNome(r.mes) + ' · atualizado ' + esc(r.atualizadoEm) + '</div><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left"><th>Atleta</th><th>Pagou</th><th>Devia</th><th>Data</th><th>Situação</th></tr>';
+    r.atletas.forEach(function (a) {
+      tp += a.pago; td += a.devido; ta += a.aberto;
+      var dt = a.datasPag.length ? a.datasPag.map(pgDt).join(', ') : (a.ultimoPag ? 'último: ' + pgDt(a.ultimoPag.data) + ' (' + finMoeda(a.ultimoPag.valor) + ')' : '—');
+      var cor = a.situacao === 'Pago' ? '#4ade80' : (a.situacao === 'Em aberto' || a.situacao === 'Pago em parte' ? '#f87171' : '#fbbf24');
+      h += '<tr style="border-top:1px solid rgba(128,128,128,.25)"><td style="padding:6px 4px">' + esc(a.nome) + (a.asaas && a.asaas !== a.nome ? '<div class="muted" style="font-size:11px">Asaas: ' + esc(a.asaas) + '</div>' : '') + '</td><td>' + finMoeda(a.pago) + '</td><td>' + finMoeda(a.devido) + '</td><td>' + esc(dt) + '</td><td style="color:' + cor + '">' + esc(a.situacao) + '</td></tr>';
+    });
+    h += '<tr style="border-top:2px solid rgba(128,128,128,.5);font-weight:700"><td style="padding:6px 4px">Total</td><td>' + finMoeda(tp) + '</td><td>' + finMoeda(td) + '</td><td></td><td></td></tr></table></div>'
+      + '<button class="btn btn-green" onclick="pgBaixar()">Baixar planilha (Excel)</button>';
+  }
+  app(h, true);
+}
+function pgBaixar() {
+  var r = PG.r; if (!r) return;
+  var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+  var n = function (v) { return String(Number(v || 0).toFixed(2)).replace('.', ','); };
+  var l = [['Atleta', 'Valor que pagou', 'Valor que deveria ter pago', 'Data do pagamento', 'Situação', 'Última data de pagamento (se em aberto)', 'Valor do último pagamento'].map(q).join(';')];
+  r.atletas.forEach(function (a) {
+    var dt = a.datasPag.map(pgDt).join(' e ');
+    var ult = (a.aberto > 0 || !a.datasPag.length) && a.ultimoPag ? pgDt(a.ultimoPag.data) : '';
+    l.push([q(a.nome), n(a.pago), n(a.devido), q(dt), q(a.situacao), q(ult), (a.aberto > 0 || !a.datasPag.length) && a.ultimoPag ? n(a.ultimoPag.valor) : ''].join(';'));
+  });
+  var bl = new Blob(['﻿' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'Pagamentos_' + r.grupo.replace(/\W+/g, '_') + '_' + r.mes + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
 /* ---------- Buscar atleta e enviar o link de pagamento (só head coach; envia só quando o Beto toca) ---------- */
 var FBC = { cli: [] };
 function finBuscaHtml() {
