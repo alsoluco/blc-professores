@@ -324,7 +324,7 @@ function micInit(id) {
 }
 var timers = [];
 function pararTimers() { timers.forEach(clearInterval); timers = []; }
-function app(html, semNav) { pararTimers(); S.telaMural = false; S.rp = null; $('app').innerHTML = html; window.scrollTo(0, 0); desenhaNav(!semNav && !!S.token && !S.troca); }
+function app(html, semNav) { pararTimers(); S.telaMural = false; S.rp = null; var ky = S._keepY; S._keepY = null; if (!(ky > 0)) S._atlOn = false; $('app').innerHTML = html; window.scrollTo(0, ky > 0 ? ky : 0); desenhaNav(!semNav && !!S.token && !S.troca); }
 function desenhaNav(on) {
   var n = $('nav'); if (n) n.style.display = 'none';
   if (on && S.perfil !== 'Atleta' && S.provas === undefined && !S.provasCarregando) carregaProvas();
@@ -5411,6 +5411,17 @@ function atlModRot(mod, gen) {
   var partes = t.split(/\s*(?:,|\/|\+|·|\be\b)\s*/i).map(function (x) { var k = x.trim().toLowerCase(); return mp[k] || (x.trim() ? x.trim() : ''); }).filter(Boolean);
   return partes.join(' · ') || 'Atleta BLC';
 }
+function atlMods(d) {
+  var t = String((d && d.modalidade) || '').toLowerCase(), m = { run: false, bike: false, swim: false };
+  if (/tri/.test(t)) { m.run = m.bike = m.swim = true; }
+  if (/corr/.test(t)) m.run = true;
+  if (/cicl|bike|bici/.test(t)) m.bike = true;
+  if (/nata|nada|swim/.test(t)) m.swim = true;
+  if (/dua/.test(t)) { m.run = m.bike = true; }
+  if (/aqua/.test(t)) { m.run = m.swim = true; }
+  if (!m.run && !m.bike && !m.swim) m.run = m.bike = m.swim = true;
+  return m;
+}
 function atlQ(id, rot) { return '<button type="button" class="atl-q" title="' + esc(rot || 'O que é isto?') + '" aria-label="' + esc(rot || 'O que é isto?') + '" onclick="atlAjuda(\'' + id + '\')" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border-radius:50%;border:1px solid var(--cyan);background:transparent;color:var(--cyan);font-weight:700;font-size:13px;line-height:1;cursor:pointer;padding:0;vertical-align:middle">?</button>'; }
 function atlAjuda(id) { AT.aba = 'duv'; AT.duvId = id; atlDesenha(); setTimeout(function () { var e = $('duv-' + id); if (e) { e.open = true; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 60); }
 var ATL_DUV = [
@@ -6084,6 +6095,7 @@ function atlVolume6(d) {
   var rot = sem2.map(function (x) { return x.med ? 'Média' : x.sem.slice(8, 10) + '/' + x.sem.slice(5, 7); });
   var h1 = function (v) { var m = Math.round((v || 0) * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); };
   var ser = [{ v: sem2.map(function (x) { return x.corH; }), cor: '#3ddc84' }, { v: sem2.map(function (x) { return x.bikH; }), cor: '#ff8a3d' }, { v: sem2.map(function (x) { return x.natH; }), cor: '#6ea8ff' }, { v: sem2.map(function (x) { return x.outH; }), cor: '#9aa0a6' }];
+  var MV = atlMods(d), cc = ['#3ddc84', '#ff8a3d', '#6ea8ff'], okc = [MV.run, MV.bike, MV.swim]; ser = ser.filter(function (z) { var i = cc.indexOf(z.cor); return i < 0 || okc[i]; });
   var hm = function (hh) { var m = Math.round((hh || 0) * 60); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2); };
   var f1 = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); };
   var D = null; try { if (d.carga) D = cgDados(d.carga); } catch (e) { D = null; }
@@ -6106,7 +6118,7 @@ function atlVolume6(d) {
     var pc = med ? medPc : (pv > 0 && i < sem.length - 1 ? Math.round(hc / pv * 100) + '%' : (pv > 0 ? Math.round(hc / pv * 100) + '%*' : '–'));
     var a = med ? medAc : { c: acwrSem(x, i, 'c'), b: acwrSem(x, i, 'b'), n: acwrSem(x, i, 'n'), t: acwrSem(x, i, 't') };
     return '<tr style="border-top:' + (med ? '1px' : '1px') + ' solid var(--line)' + (med ? ';background:rgba(0,255,100,.06);font-weight:700' : '') + '">' + '<td style="' + tdl + (med ? ';color:var(--green)' : '') + '">' + rot + '</td>' +
-      cel(hm(x.corH), ';color:#3ddc84') + cel(acC(a.c)) + cel(hm(x.bikH), ';color:#ff8a3d') + cel(acC(a.b)) + cel(hm(x.natH), ';color:#6ea8ff') + cel(acC(a.n)) + cel(hm(tt)) + cel(acC(a.t)) + cel(pc) + '</tr>';
+      (MV.run ? cel(hm(x.corH), ';color:#3ddc84') + cel(acC(a.c)) : '') + (MV.bike ? cel(hm(x.bikH), ';color:#ff8a3d') + cel(acC(a.b)) : '') + (MV.swim ? cel(hm(x.natH), ';color:#6ea8ff') + cel(acC(a.n)) : '') + cel(hm(tt)) + cel(acC(a.t)) + cel(pc) + '</tr>';
   };
   /* médias do ACWR e do cumprido (cumprido: só semanas fechadas com previsto) */
   var mAc = function (kk) { var v = []; sem.forEach(function (x, i) { var q = acwrSem(x, i, kk); if (q != null) v.push(q); }); return v.length ? v.reduce(function (p, q) { return p + q; }, 0) / v.length : null; };
@@ -6118,10 +6130,10 @@ function atlVolume6(d) {
   sem.forEach(function (x, i) { if (i === sem.length - 1) return; var pv = pvm[x.sem] || 0; if (pv > 0) { tri.pv += pv; tri.fe += (x.corH || 0) + (x.bikH || 0) + (x.natH || 0); } });
   var totTot = sum('corH') + sum('bikH') + sum('natH') + sum('outH');
   var kmC = sum('corKm'), kmB = sum('bikKm'), kmN = sum('natM') / 1000;
-  var t = '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:.7rem"><tr>' + cab('Semana') + cab('Corrida', '#3ddc84') + cabA + cab('Bike', '#ff8a3d') + cabA + cab('Natação', '#6ea8ff') + cabA + cab('Total') + cabA + cab('Cumprido') + '</tr>' + lin('Média', md, -1, true);
+  var t = '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:.7rem"><tr>' + cab('Semana') + (MV.run ? cab('Corrida', '#3ddc84') + cabA : '') + (MV.bike ? cab('Bike', '#ff8a3d') + cabA : '') + (MV.swim ? cab('Natação', '#6ea8ff') + cabA : '') + cab('Total') + cabA + cab('Cumprido') + '</tr>' + lin('Média', md, -1, true);
   sem.forEach(function (x, i) { t += lin(esc(x.sem.slice(8, 10) + '/' + x.sem.slice(5, 7)) + (i === sem.length - 1 ? '*' : ''), x, i, false); });
-  t += '<tr style="border-top:2px solid var(--line);font-weight:700"><td style="' + tdl + '">Total ' + sem.length + ' sem.</td>' + cel(hm(sum('corH')) + (kmC ? '<span class="small muted" style="display:block;font-weight:400">' + f1(kmC) + ' km</span>' : ''), ';color:#3ddc84') + cel('') + cel(hm(sum('bikH')) + (kmB ? '<span class="small muted" style="display:block;font-weight:400">' + f1(kmB) + ' km</span>' : ''), ';color:#ff8a3d') + cel('') + cel(hm(sum('natH')) + (kmN ? '<span class="small muted" style="display:block;font-weight:400">' + f1(kmN) + ' km</span>' : ''), ';color:#6ea8ff') + cel('') + cel(hm(totTot)) + cel('') + cel(tri.pv > 0 ? Math.round(tri.fe / tri.pv * 100) + '%' : '–') + '</tr></table></div>';
-  var h = '<div class="card"><div class="eyebrow">Minhas ' + sem.length + ' semanas' + atlQ('resumo') + '</div><div class="small" style="margin:4px 0"><span style="color:#3ddc84">■</span> corrida <span style="color:#ff8a3d">■</span> bike <span style="color:#6ea8ff">■</span> natação <span style="color:#9aa0a6">■</span> outros</div>' + frBarras(rot, ser, h1, 'Horas por semana') + t +
+  t += '<tr style="border-top:2px solid var(--line);font-weight:700"><td style="' + tdl + '">Total ' + sem.length + ' sem.</td>' + (MV.run ? cel(hm(sum('corH')) + (kmC ? '<span class="small muted" style="display:block;font-weight:400">' + f1(kmC) + ' km</span>' : ''), ';color:#3ddc84') + cel('') : '') + (MV.bike ? cel(hm(sum('bikH')) + (kmB ? '<span class="small muted" style="display:block;font-weight:400">' + f1(kmB) + ' km</span>' : ''), ';color:#ff8a3d') + cel('') : '') + (MV.swim ? cel(hm(sum('natH')) + (kmN ? '<span class="small muted" style="display:block;font-weight:400">' + f1(kmN) + ' km</span>' : ''), ';color:#6ea8ff') + cel('') : '') + cel(hm(totTot)) + cel('') + cel(tri.pv > 0 ? Math.round(tri.fe / tri.pv * 100) + '%' : '–') + '</tr></table></div>';
+  var h = '<div class="card"><div class="eyebrow">Minhas ' + sem.length + ' semanas' + atlQ('resumo') + '</div><div class="small" style="margin:4px 0">' + (MV.run ? '<span style="color:#3ddc84">■</span> corrida ' : '') + (MV.bike ? '<span style="color:#ff8a3d">■</span> bike ' : '') + (MV.swim ? '<span style="color:#6ea8ff">■</span> natação ' : '') + '<span style="color:#9aa0a6">■</span> outros</div>' + frBarras(rot, ser, h1, 'Horas por semana') + t +
     '<div class="small muted" style="margin-top:6px;line-height:1.45">A coluna ACWR, ao lado de cada modalidade, é a fadiga dividida pelo condicionamento no fim da semana (verde = faixa boa, laranja = atenção, vermelho = alto, azul = baixo). Média = média das ' + sem.length + ' semanas (semana sem treino conta como zero nas horas). Cumprido = horas feitas ÷ horas prescritas, só de semanas fechadas. * = semana em andamento, ainda incompleta.' + atlQ('acwr') + '</div></div>';
   return h;
 }
@@ -6129,8 +6141,8 @@ function atlResumoTela(d) {
   var r = d.resumo;
   if (!r || !r.sem || !r.sem.length) { var gv = ''; try { gv = atlVolume6(d); } catch (e) {} return gv + '<div class="card"><div class="muted small">O seu resumo das últimas semanas aparece aqui assim que o seu feedback for gerado.</div></div>'; }
   var sm = r.sem, h = atlVolume6(d) + '<div class="small muted">As 6 últimas semanas, iguais ao resumo que o seu professor vê. A coluna "atual" é a semana em andamento.' + atlQ('resumo') + '</div>', tem = false;
-  [['run', 'Corrida'], ['bike', 'Bike'], ['swim', 'Natação']].forEach(function (k) { var g = ''; try { g = fbGrade(sm, k[0], k[1], r.lt && r.lt[k[0]], 'tabmod'); } catch (e) { g = ''; } if (g) { h += g; tem = true; } });
-  try { var j = fbGradeJunto(sm); if (j) { h += '<div style="margin-top:10px"><div class="eyebrow">Distribuição de carga' + atlQ('dist') + '</div>' + j + '</div>'; tem = true; } } catch (e) {}
+  var MM = atlMods(d); [['run', 'Corrida'], ['bike', 'Bike'], ['swim', 'Natação']].filter(function (k) { return MM[k[0]]; }).forEach(function (k) { var g = ''; try { g = fbGrade(sm, k[0], k[1], r.lt && r.lt[k[0]], 'tabmod'); } catch (e) { g = ''; } if (g) { h += g; tem = true; } });
+  try { var j = (MM.run && MM.bike) ? fbGradeJunto(sm) : ''; if (j) { h += '<div style="margin-top:10px"><div class="eyebrow">Distribuição de carga' + atlQ('dist') + '</div>' + j + '</div>'; tem = true; } } catch (e) {}
   if (!tem) h += '<div class="card"><div class="muted small">Nenhum treino registrado nas últimas semanas.</div></div>';
   return h;
 }
@@ -6237,6 +6249,7 @@ function atlMesCards(M) {
   c.push({ t: 'CORRIDA', cor: '#3ddc84', h: atlMesHm(M.run.h), r: [['Distância', M.run.km ? atlMesN(M.run.km) + ' km' : null], ['Ritmo médio', M.run.rit ? atlMesPace(M.run.rit) + ' /km' : null], ['FC média', M.run.fc ? Math.round(M.run.fc) + ' bpm' : null], ['Faixa da FC', fx(M.run.fx, M.run.fxp)], ['Faixa do ritmo', fa.run ? fa.run.replace(/ \((\d+%)\)$/, ' /km ($1)') : null], ['Média por semana', atlMesHm(M.run.h / M.n)]] });
   c.push({ t: 'BIKE', cor: '#ff8a3d', h: atlMesHm(M.bike.h), r: [['Distância', M.bike.km ? atlMesN(M.bike.km) + ' km' : null], ['Veloc. média', M.bike.vel ? atlMesN(M.bike.vel) + ' km/h' : null], ['Potência média', M.bike.pot ? Math.round(M.bike.pot) + ' W' : null], ['Potência normalizada', M.bike.np ? Math.round(M.bike.np) + ' W' : null], ['FC média', M.bike.fc ? Math.round(M.bike.fc) + ' bpm' : null], ['Faixa da FC', fx(M.bike.fx, M.bike.fxp)], ['Faixa da potência', fa.bike ? fa.bike.replace(/ \((\d+%)\)$/, ' W ($1)') : null], ['Média por semana', atlMesHm(M.bike.h / M.n)]] });
   c.push({ t: 'NATAÇÃO', cor: '#6ea8ff', h: atlMesHm(M.swim.h), r: [['Distância', M.swim.km ? atlMesN(M.swim.km) + ' km' : null], ['Ritmo médio', M.swim.rit ? atlMesPace(M.swim.rit) + ' /100 m' : null], ['FC média', M.swim.fc ? Math.round(M.swim.fc) + ' bpm' : null], ['Faixa da FC', fx(M.swim.fx)], ['Média por semana', atlMesHm(M.swim.h / M.n)]] });
+  var MZ = atlMods(AT.d || {}), okz = { 'CORRIDA': MZ.run, 'BIKE': MZ.bike, 'NATAÇÃO': MZ.swim }; c = c.filter(function (k) { return okz[k.t] !== false; });
   return c.map(function (k) { k.r = k.r.filter(function (q) { return q[1]; }); return k; }).filter(function (k) { return k.h !== '0h00'; });
 }
 /* ---- Meus picos: melhores esforços de 2026 e das últimas 6 semanas (aba Resumo) ---- */
@@ -6319,10 +6332,10 @@ function atlPicosImagem(id, fmt) {
 function atlPicosCard(d) {
   var P = d && d.picos; if (!P) return '';
   var r = P.r || {}, b = P.b || {}, n = P.n || {}, np = n.p || {}, na = n.a || {};
-  var t = pkTab('CORRIDA', '#3ddc84', PK_RUN, r.h, r.s, 'run', 'Ritmo /km') +
-    pkTab('BIKE', '#ff8a3d', PK_BIKE, b.h, b.s, 'bike', 'Potência') +
-    pkTab('NATAÇÃO · PISCINA', '#6ea8ff', PK_SW, np.h, np.s, 'sw', 'Ritmo /100 m') +
-    pkTab('NATAÇÃO · ÁGUAS ABERTAS', '#6ea8ff', PK_SW, na.h, na.s, 'sw', 'Ritmo /100 m');
+  var MP = atlMods(d);
+  var t = (MP.run ? pkTab('CORRIDA', '#3ddc84', PK_RUN, r.h, r.s, 'run', 'Ritmo /km') : '') +
+    (MP.bike ? pkTab('BIKE', '#ff8a3d', PK_BIKE, b.h, b.s, 'bike', 'Potência') : '') +
+    (MP.swim ? pkTab('NATAÇÃO · PISCINA', '#6ea8ff', PK_SW, np.h, np.s, 'sw', 'Ritmo /100 m') + pkTab('NATAÇÃO · ÁGUAS ABERTAS', '#6ea8ff', PK_SW, na.h, na.s, 'sw', 'Ritmo /100 m') : '');
   if (!t) return '';
   var star = JSON.stringify(P).indexOf('"*"') >= 0;
   return '<div class="card"><div class="eyebrow">Meus picos · melhores esforços</div>' + t +
@@ -6466,10 +6479,11 @@ function cgMove(ev) {
 function atlCargaCard(d) {
   var ca = d.carga; if (!ca) return '';
   var D; try { D = cgDados(ca); } catch (e) { return ''; }
-  var k = AT.cm || 't', s = D[k]; if (!s) return '';
+  var MM = atlMods(d), ok = { t: true, c: MM.run, b: MM.bike, n: MM.swim }, nm = (MM.run ? 1 : 0) + (MM.bike ? 1 : 0) + (MM.swim ? 1 : 0), mods = CG_MOD.filter(function (m) { return ok[m[0]] && !(m[0] === 't' && nm === 1); });
+  var k = AT.cm || 't'; if (!mods.some(function (m) { return m[0] === k; })) k = mods[0][0]; var s = D[k]; if (!s) return '';
   var n = s.ctl.length - 1, tb = s.tsb[n], ct = s.ctl[n], at = s.atl[n], ac = s.acwr[n], fx = cgFaixa(ct - at);
   var h = '<div class="card"><div class="eyebrow">Estado físico' + atlQ('carga') + '</div>' +
-    '<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">' + CG_MOD.map(function (m) { return '<button type="button" class="btn btn-sm' + (k === m[0] ? ' btn-green' : '') + '" onclick="AT.cm=\'' + m[0] + '\';atlDesenha()">' + m[1] + '</button>'; }).join('') + '</div>';
+    '<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">' + (mods.length > 1 ? mods : []).map(function (m) { return '<button type="button" class="btn btn-sm' + (k === m[0] ? ' btn-green' : '') + '" onclick="AT.cm=\'' + m[0] + '\';atlDesenha()">' + m[1] + '</button>'; }).join('') + '</div>';
   if (!(ct > 0.5 || at > 0.5)) return h + '<div class="muted small">Sem treino registrado nesta modalidade no período do gráfico.</div></div>';
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0"><div><div class="small muted">Condicionamento</div><div style="font-size:1.4rem;font-weight:700;color:#6ea8ff">' + cgFmt(ct, 0) + '</div></div><div><div class="small muted">Fadiga</div><div style="font-size:1.4rem;font-weight:700;color:#ff6fa8">' + cgFmt(at, 0) + '</div></div><div><div class="small muted">Forma</div><div style="font-size:1.4rem;font-weight:700">' + cgFmt(ct - at, 0) + '</div></div><div><div class="small muted">ACWR</div><div style="font-size:1.4rem;font-weight:700;color:' + cgAcwrCor(ac) + '">' + (ac == null ? '–' : cgFmt(ac, 2)) + '</div></div></div>' +
     '<div style="margin-bottom:6px"><span class="tag" style="border-color:' + fx[1] + ';color:' + fx[1] + '">' + fx[0] + '</span></div>' + cgGrafico(s) +
@@ -6509,6 +6523,7 @@ function atlDuvidaEnvia(i) {
   call('atlDuvida', { ini: f.ini, fim: f.fim, texto: t }).then(function (r) { AT.d.duvidas = r.duvidas; atlDesenha(); aviso('Enviado ao seu professor. Obrigado!'); }).catch(function (e) { if ($('atlDvBt' + i)) $('atlDvBt' + i).disabled = false; aviso(e.message); });
 }
 function atlDesenha() {
+  if (S._atlOn && S._atlAba === AT.aba) S._keepY = window.scrollY || window.pageYOffset || 0;
   var d = AT.d, be = d.bemestar || {}, trava = !!be.trava && !AT.prev;
   var abas = [['ini', 'Início', 0], ['be', 'Como me sinto', 0], ['fb', 'Meu feedback', d.feedbacks.length], ['rs', 'Resumo', 0], ['res', 'Meus dados', 0], ['fin', 'Financeiro', 0], ['grade', 'Grade', 0], ['sau', 'Saúde', 0], ['lim', 'Limiares', 0], ['pr', 'Provas', (d.provasHist || d.provas || []).length], ['duv', 'Dúvidas', 0]];
   if (!(AT.fin && (AT.fin.liberado || AT.fin.classe))) abas = abas.filter(function (a) { return a[0] !== 'fin'; });
@@ -6551,6 +6566,7 @@ function atlDesenha() {
   }
   h += '<footer>BLC Assessoria Esportiva · Rio de Janeiro</footer>';
   app(h, true);
+  S._atlOn = true; S._atlAba = AT.aba;
   if (AT.aba === 'duv' && AT.duvId) { var e = $('duv-' + AT.duvId); if (e) { e.open = true; try { e.scrollIntoView({ block: 'start' }); } catch (x) {} } AT.duvId = null; }
 }
 
