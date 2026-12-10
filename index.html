@@ -4767,59 +4767,106 @@ function finProdutos(atualizar) {
 /* ---------- financeiro (só head coach): somente Asaas ao vivo ---------- */
 function finP2(n) { return (n < 10 ? '0' : '') + n; }
 function finMoeda(v) { if (v === null || v === undefined || v === '') return ''; var n = Number(v); return isFinite(n) ? 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.') : esc(v || ''); }
-/* ---------- Pagamentos por grupo (v247+): quanto cada atleta do grupo pagou no mês, quanto devia, data; baixa em planilha ---------- */
-var PG = { grupo: '', mes: '', r: null };
+/* ---------- Pagamentos por grupo (v249): cobranças que vencem no mês, por grupo(s) ou todos; planilha Excel ---------- */
+var PG = { sel: {}, todos: false, mes: '', r: null, grupos: null };
 function pgMesAnt() { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
-function pgDt(d) { var p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
-function finPagGrupo(grupo, mes) {
+function finPagGrupo() {
   S.aba = 'fin'; S.aba2 = 'pnl';
-  PG.mes = mes || PG.mes || pgMesAnt();
-  if (grupo !== undefined) PG.grupo = grupo;
-  app(finCab('grp', 'Pagamentos por grupo') + '<div class="spin">Buscando no Asaas…</div>');
-  call('finPagGrupo', { grupo: PG.grupo, mes: PG.mes }).then(function (r) {
-    if (!PG.grupo) { PG.grupos = r.grupos || []; PG.r = null; return pgDesenha(); }
-    PG.r = r; pgDesenha();
-  }).catch(function (e) { app(finCab('grp', 'Pagamentos por grupo') + '<div class="card"><p>' + esc(e.message) + '</p></div>'); });
+  if (!PG.mes) PG.mes = pgMesAnt();
+  if (PG.grupos) return pgDesenha();
+  app(finCab('grp', 'Pagamentos por grupo') + '<div class="spin">Carregando grupos…</div>');
+  call('finPagGrupo', {}).then(function (r) { PG.grupos = r.grupos || []; pgDesenha(); })
+    .catch(function (e) { app(finCab('grp', 'Pagamentos por grupo') + '<div class="card"><p>' + esc(e.message) + '</p></div>'); });
 }
 function pgMeses() {
   var o = [], d = new Date(); d.setDate(1);
-  for (var i = 0; i < 12; i++) { var v = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); o.push('<option value="' + v + '"' + (v === PG.mes ? ' selected' : '') + '>' + asMesNome(v) + '</option>'); d.setMonth(d.getMonth() - 1); }
+  for (var i = 0; i < 18; i++) { var v = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); o.push('<option value="' + v + '"' + (v === PG.mes ? ' selected' : '') + '>' + asMesNome(v) + '</option>'); d.setMonth(d.getMonth() - 1); }
   return o.join('');
 }
-function pgDesenha() {
+function pgMarca(g, on) {
+  if (g === '*') { PG.todos = !!on; if (on) PG.sel = {}; } else { if (on) { PG.sel[g] = 1; PG.todos = false; } else delete PG.sel[g]; }
+  pgDesenha(true);
+}
+function pgGera() {
+  var gs = Object.keys(PG.sel);
+  if (!PG.todos && !gs.length) { aviso('Marque pelo menos um grupo, ou "Todos os grupos".'); return; }
+  PG.mes = document.getElementById('pgM').value;
+  app(finCab('grp', 'Pagamentos por grupo') + '<div class="spin">Buscando no Asaas… (com muitos atletas pode levar um minuto)</div>');
+  call('finPagGrupo', PG.todos ? { todos: true, mes: PG.mes } : { grupos: gs, mes: PG.mes }).then(function (r) { PG.r = r; pgDesenha(); })
+    .catch(function (e) { PG.r = null; pgDesenha(false, e.message); });
+}
+function pgDesenha(sem, erro) {
+  var mesSel = '';
+  try { var el = document.getElementById('pgM'); if (el) PG.mes = el.value; } catch (e) {}
   var h = finCab('grp', 'Pagamentos por grupo');
   var gs = PG.grupos || [];
-  h += '<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">'
-    + '<select id="pgG" onchange="finPagGrupo(this.value, document.getElementById(\'pgM\').value)">' + '<option value="">Escolha o grupo…</option>' + gs.map(function (g) { return '<option value="' + esc(g.grupo) + '"' + (g.grupo === PG.grupo ? ' selected' : '') + '>' + esc(g.grupo) + ' (' + g.qtd + ')</option>'; }).join('') + '</select>'
-    + '<select id="pgM" onchange="finPagGrupo(document.getElementById(\'pgG\').value, this.value)">' + pgMeses() + '</select></div></div>';
-  var r = PG.r;
-  if (!r) h += '<div class="card"><p class="muted">Escolha o grupo e o mês. O app lê o Asaas ao vivo (só leitura, nada é alterado).</p></div>';
-  else {
-    var tp = 0, td = 0, ta = 0;
-    h += '<div class="card" style="overflow-x:auto"><div class="muted" style="margin-bottom:8px">' + esc(r.grupo) + ' · ' + asMesNome(r.mes) + ' · atualizado ' + esc(r.atualizadoEm) + '</div><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left"><th>Atleta</th><th>Pagou</th><th>Devia</th><th>Data</th><th>Situação</th></tr>';
-    r.atletas.forEach(function (a) {
-      tp += a.pago; td += a.devido; ta += a.aberto;
-      var dt = a.datasPag.length ? a.datasPag.map(pgDt).join(', ') : (a.ultimoPag ? 'último: ' + pgDt(a.ultimoPag.data) + ' (' + finMoeda(a.ultimoPag.valor) + ')' : '—');
-      var cor = a.situacao === 'Pago' ? '#4ade80' : (a.situacao === 'Em aberto' || a.situacao === 'Pago em parte' ? '#f87171' : '#fbbf24');
-      h += '<tr style="border-top:1px solid rgba(128,128,128,.25)"><td style="padding:6px 4px">' + esc(a.nome) + (a.asaas && a.asaas !== a.nome ? '<div class="muted" style="font-size:11px">Asaas: ' + esc(a.asaas) + '</div>' : '') + '</td><td>' + finMoeda(a.pago) + '</td><td>' + finMoeda(a.devido) + '</td><td>' + esc(dt) + '</td><td style="color:' + cor + '">' + esc(a.situacao) + '</td></tr>';
+  h += '<div class="card"><div class="eyebrow">1 · Escolha os grupos</div><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0">'
+    + '<label style="font-weight:700"><input type="checkbox" ' + (PG.todos ? 'checked ' : '') + 'onchange="pgMarca(\'*\', this.checked)"> Todos os grupos</label>'
+    + gs.map(function (g) { return '<label><input type="checkbox" ' + (PG.sel[g.grupo] || PG.todos ? 'checked ' : '') + (PG.todos ? 'disabled ' : '') + 'onchange="pgMarca(' + esc(JSON.stringify(g.grupo)).replace(/"/g, '&quot;') + ', this.checked)"> ' + esc(g.grupo) + ' (' + g.qtd + ')</label>'; }).join('')
+    + '</div><div class="eyebrow">2 · Mês de vencimento</div><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><select id="pgM">' + pgMeses() + '</select> <button class="btn btn-green" onclick="pgGera()">Ver relatório</button></div></div>';
+  if (erro) h += '<div class="card"><p class="err">' + esc(erro) + '</p></div>';
+  var r = sem ? PG.r : PG.r;
+  if (r && !erro) {
+    var td = 0, tp = 0, pend = 0, sc = 0;
+    r.linhas.forEach(function (l) { td += l.devido; tp += l.pago; if (l.situacao === 'Vencida' || l.situacao === 'Em aberto') pend++; if (!l.tipo) sc++; });
+    h += '<div class="card" style="overflow-x:auto"><div class="muted" style="margin-bottom:6px">' + esc(r.grupos.length > 6 ? 'Vários grupos' : r.grupos.join(', ')) + ' · vencimento em ' + asMesNome(r.mes) + ' · ' + r.atletas + ' atletas · atualizado ' + esc(r.atualizadoEm) + '</div>'
+      + '<div class="small" style="margin-bottom:8px">Deveriam pagar <b>' + finMoeda(td) + '</b> · pagaram <b>' + finMoeda(tp) + '</b> · cobranças em aberto ou vencidas: <b>' + pend + '</b> · sem cobrança no mês: <b>' + sc + '</b></div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:880px"><tr style="text-align:left"><th>Atleta</th><th>Tipo</th><th>O que é</th><th>Venc.</th><th>Deveria</th><th>Pagou</th><th>Data pgto</th><th>Situação</th><th>Observação</th></tr>';
+    r.linhas.forEach(function (l) {
+      var cor = l.situacao === 'Pago' ? '#4ade80' : (l.situacao === 'Vencida' ? '#f87171' : (l.situacao === 'Em aberto' ? '#fbbf24' : 'inherit'));
+      h += '<tr style="border-top:1px solid rgba(128,128,128,.25);vertical-align:top"><td style="padding:5px 4px">' + esc(l.nome) + (r.grupos.length > 1 ? '<div class="muted" style="font-size:10px">' + esc(l.grupo) + '</div>' : '') + '</td><td>' + esc(l.tipo) + '</td><td>' + esc(l.oque) + '</td><td>' + esc(l.venc) + '</td><td>' + (l.tipo ? finMoeda(l.devido) : '') + '</td><td>' + (l.tipo ? finMoeda(l.pago) : '') + '</td><td>' + esc(l.dataPag) + '</td><td style="color:' + cor + '">' + esc(l.situacao) + '</td><td>' + esc(l.obs) + '</td></tr>';
     });
-    h += '<tr style="border-top:2px solid rgba(128,128,128,.5);font-weight:700"><td style="padding:6px 4px">Total</td><td>' + finMoeda(tp) + '</td><td>' + finMoeda(td) + '</td><td></td><td></td></tr></table></div>'
-      + '<button class="btn btn-green" onclick="pgBaixar()">Baixar planilha (Excel)</button>';
+    h += '</table></div><button class="btn btn-green" onclick="pgBaixar()">Baixar planilha (Excel)</button>';
   }
   app(h, true);
 }
+/* gera um .xlsx de verdade (sem biblioteca): zip sem compressão */
+function xlsxCrc(u) { var t = xlsxCrc.t; if (!t) { t = xlsxCrc.t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } } var r = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) r = t[(r ^ u[i]) & 255] ^ (r >>> 8); return (r ^ 0xFFFFFFFF) >>> 0; }
+function xlsxZip(files) {
+  var enc = new TextEncoder(), parts = [], cen = [], off = 0;
+  function u16(v) { return [v & 255, (v >>> 8) & 255]; } function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+  files.forEach(function (f) {
+    var nm = enc.encode(f[0]), d = enc.encode(f[1]), crc = xlsxCrc(d);
+    var lh = [0x50, 0x4b, 3, 4].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(d.length), u32(d.length), u16(nm.length), u16(0));
+    parts.push(new Uint8Array(lh), nm, d);
+    cen.push([new Uint8Array([0x50, 0x4b, 1, 2].concat(u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(d.length), u32(d.length), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), nm]);
+    off += lh.length + nm.length + d.length;
+  });
+  var cs = 0; cen.forEach(function (c) { parts.push(c[0], c[1]); cs += c[0].length + c[1].length; });
+  parts.push(new Uint8Array([0x50, 0x4b, 5, 6].concat(u16(0), u16(0), u16(files.length), u16(files.length), u32(cs), u32(off), u16(0))));
+  return new Blob(parts, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function xlsxCol(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function xlsxMonta(cab, linhas, larg, moedaCols, nomeAba) {
+  var x = function (v) { return String(v == null ? '' : v).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); };
+  var rows = '<row r="1">' + cab.map(function (c, i) { return '<c r="' + xlsxCol(i) + '1" s="1" t="inlineStr"><is><t>' + x(c) + '</t></is></c>'; }).join('') + '</row>';
+  linhas.forEach(function (l, ri) {
+    rows += '<row r="' + (ri + 2) + '">' + l.map(function (v, i) {
+      var ref = xlsxCol(i) + (ri + 2);
+      if (typeof v === 'number') return '<c r="' + ref + '"' + (moedaCols.indexOf(i) >= 0 ? ' s="2"' : '') + '><v>' + v + '</v></c>';
+      if (v === '' || v == null) return '';
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + x(v) + '</t></is></c>';
+    }).join('') + '</row>';
+  });
+  var last = xlsxCol(cab.length - 1) + (linhas.length + 1);
+  var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + larg.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + rows + '</sheetData><autoFilter ref="A1:' + last + '"/></worksheet>';
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;R$&quot;\\ #,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  return xlsxZip([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + x(nomeAba) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', styles],
+    ['xl/worksheets/sheet1.xml', sheet]
+  ]);
+}
 function pgBaixar() {
   var r = PG.r; if (!r) return;
-  var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-  var n = function (v) { return String(Number(v || 0).toFixed(2)).replace('.', ','); };
-  var l = [['Atleta', 'Valor que pagou', 'Valor que deveria ter pago', 'Data do pagamento', 'Situação', 'Última data de pagamento (se em aberto)', 'Valor do último pagamento'].map(q).join(';')];
-  r.atletas.forEach(function (a) {
-    var dt = a.datasPag.map(pgDt).join(' e ');
-    var ult = (a.aberto > 0 || !a.datasPag.length) && a.ultimoPag ? pgDt(a.ultimoPag.data) : '';
-    l.push([q(a.nome), n(a.pago), n(a.devido), q(dt), q(a.situacao), q(ult), (a.aberto > 0 || !a.datasPag.length) && a.ultimoPag ? n(a.ultimoPag.valor) : ''].join(';'));
-  });
-  var bl = new Blob(['﻿' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'Pagamentos_' + r.grupo.replace(/\W+/g, '_') + '_' + r.mes + '.csv';
+  var cab = ['Atleta', 'Grupo', 'Tipo', 'O que é', 'Vencimento', 'Valor que deveria pagar', 'Valor que pagou', 'Data do pagamento', 'Situação', 'Observação'];
+  var ln = r.linhas.map(function (l) { return [l.nome, l.grupo, l.tipo, l.oque, l.venc, l.tipo ? l.devido : '', l.tipo ? l.pago : '', l.dataPag, l.situacao, l.obs]; });
+  var bl = xlsxMonta(cab, ln, [30, 16, 30, 40, 12, 16, 16, 16, 22, 50], [5, 6], 'Venc ' + r.mes);
+  var nomeG = r.grupos.length > 3 ? 'varios_grupos' : r.grupos.join('_').replace(/[^\w]+/g, '_');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'Pagamentos_' + nomeG + '_venc_' + r.mes + '.xlsx';
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 
