@@ -2800,8 +2800,9 @@ function fbReord(t, perfil) {
   var pct = prevT ? Math.round(feitoT / prevT * 100) : null, res = ['RESUMO DA SEMANA'];
   if (pct !== null) {
     var av = pct >= 110 ? 'acima do previsto' : pct >= 95 ? 'muito boa, dentro do esperado' : pct >= 85 ? 'boa, perto do esperado' : pct >= 70 ? 'parcial, abaixo do esperado' : 'bem abaixo do esperado';
-    if (nat && nat[1] > 0 && nat[0] / nat[1] < 0.8) av = (pct >= 85 && pct < 110 ? 'boa em bike e corrida' : av) + ', mas com a natação abaixo da distância';
-    res.push('• Execução ' + av + ': ' + pct + '% do volume da planilha em tempo de bike e corrida (' + fbHrs(feitoT) + ' feitas de ' + fbHrs(prevT) + ' previstas).');
+    if (nat && nat[1] > 0 && nat[0] / nat[1] < 0.8) av = (pct >= 85 && pct < 110 ? 'boa em ' + (['bike', 'corrida'].filter(function (k) { return agg[k] && agg[k][1] > 0; }).join(' e ') || 'treino') : av) + ', mas com a natação abaixo da distância';
+    var mt = ['bike', 'corrida'].filter(function (k) { return agg[k] && agg[k][1] > 0; }).join(' e ') || 'treino';
+    res.push('• Execução ' + av + ': ' + pct + '% do volume da planilha em tempo de ' + mt + ' (' + fbHrs(feitoT) + ' feitas de ' + fbHrs(prevT) + ' previstas).');
     var pm = Object.keys(agg).filter(function (k) { return agg[k][1] > 0; }).map(function (k) { return k + ' ' + Math.round(agg[k][0] / agg[k][1] * 100) + '%'; });
     if (pm.length > 1) res.push('• Por modalidade: ' + pm.join(', ') + '.');
     if (nat && nat[1] > 0) res.push('• Natação (medida pela distância): ' + String(Math.round(nat[0] / 100) / 10).replace('.', ',') + ' km de ' + String(Math.round(nat[1] / 100) / 10).replace('.', ',') + ' km previstos (' + Math.round(nat[0] / nat[1] * 100) + '%).');
@@ -2818,7 +2819,8 @@ function fbReord(t, perfil) {
   else if (perfil === 'Race') res.push('• Recomendação: ' + (alto ? 'boa semana. Mantenha a constância e capriche nos treinos-chave, sem perder o prazer de treinar.' : 'procure encaixar os treinos principais e, quando a rotina apertar, me avise para a gente adaptar a semana.'));
   var resto = rest.slice();
   ord.forEach(function (k) { if (k !== kRes && !/^(PONTOS POSITIVOS|PONTOS DE|SUGEST)/.test(k)) { resto.push(k); sec[k].forEach(function (x) { resto.push(x); }); } });
-  cola.forEach(function (x) { resto.push(x); });
+  var temNat = !!nat || /nata[cç][ãa]o/i.test(L.filter(function (x) { return !/^Obs\.:/.test(x); }).join(' '));
+  cola.forEach(function (x) { if (!temNat) x = x.replace(/[;,]?\s*nata[cç][ãa]o conferida pela dist[âa]ncia/i, ''); resto.push(x); });
   return { head: head, res: res, rest: resto };
 }
 function fbTexto(t, perfil, modo) {
