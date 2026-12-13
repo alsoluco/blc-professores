@@ -4989,6 +4989,18 @@ function asBaixa(i) {
     call('asaasBaixa', { link: x.link, data: d }).then(function (r) { aviso('Baixa feita no Asaas: ' + x.nome + ', ' + finMoeda(r.valor) + ', pago em ' + String(v).trim() + '.').then(function () { painelAsaas(AS.mes, true); }); }).catch(function (e) { aviso(e.message); });
   });
 }
+function asBaixarAtraso() {
+  var l = (AS.atr || []).slice().sort(function (a, b) { return a.nome < b.nome ? -1 : a.nome > b.nome ? 1 : (b.dias - a.dias); });
+  if (!l.length) { aviso('Não há cobranças vencidas nesta lista.'); return; }
+  var cab = ['Atleta', 'Vencimento', 'Valor que deveria ser pago', 'Dias de atraso', 'Tipo', 'Descrição'];
+  var ln = l.map(function (x) { return [x.nome, x.venc, Number(x.valor) || 0, x.dias, AS_TIPO[x.tipo] || '', x.desc || '']; });
+  var tot = 0; l.forEach(function (x) { tot += Number(x.valor) || 0; });
+  ln.push(['TOTAL', '', Math.round(tot * 100) / 100, '', '', '']);
+  var bl = xlsxMonta(cab, ln, [32, 14, 22, 14, 18, 50], [2], 'Vencidas');
+  var h = new Date(), d = h.getFullYear() + '-' + finP2(h.getMonth() + 1) + '-' + finP2(h.getDate());
+  var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'Mensalidades_vencidas_' + (AS.modo === 'atraso' ? 'ultimos_90_dias' : AS.mes) + '_' + d + '.xlsx';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
 function asModo(m) { AS.modo = m; painelAsaas(); }
 function asVerVencidas(todas) { AS.rolar = 'asAtraso'; if (todas) { AS.modo = 'atraso'; painelAsaas(); } else { AS.modo = 'mes'; painelAsaas(); } }
 function painelAsaas(mes, atualizar) {
@@ -5030,13 +5042,13 @@ function painelAsaas(mes, atualizar) {
         (x.g === 'atraso' ? '<div class="small" id="asU' + r.itens.indexOf(x) + '">' + asUltimaTxt(x) + '</div>' : '') + '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">' + zap + (x.g === 'atraso' && x.link ? '<button class="btn btn-sm" onclick="asBaixa(' + r.itens.indexOf(x) + ')">Já foi pago · dar baixa</button>' : '') + (x.link ? '<a class="lnk" href="' + esc(x.link) + '" target="_blank" rel="noopener">Abrir cobrança</a>' : '') + '</div></div>';
     };
     var atr = r.itens.filter(function (x) { return x.g === 'atraso'; }), rec = r.itens.filter(function (x) { return x.g === 'areceber'; });
-    var porPessoa = {}; atr.forEach(function (x) { porPessoa[x.nome] = 1; });
+    AS.atr = atr; var btnX = '<div style="margin:4px 0"><button class="btn btn-sm btn-green" type="button" onclick="asBaixarAtraso()">Baixar planilha Excel das vencidas (' + atr.length + ')</button></div>'; var porPessoa = {}; atr.forEach(function (x) { porPessoa[x.nome] = 1; });
     var topo = (r.ign90 && r.ign90.qtd ? '<div class="small muted">Ignoradas por terem vencido há mais de 90 dias: ' + r.ign90.qtd + ' cobrança(s), ' + finMoeda(r.ign90.valor) + ' (não entram nas contas).</div>' : '') + '<div class="small muted">Atualizado em ' + esc(r.atualizadoEm) + (todos ? ' · cobranças vencidas e não pagas nos últimos 90 dias, de qualquer mês' : ' · por data de vencimento · ' + r.total + ' cobranças no mês') + '</div>';
     var corpo = todos ?
       card('Em atraso (total)', r.tot.atraso, '', '<div class="small muted">' + Object.keys(porPessoa).length + ' pessoa(s)</div>') +
-      '<div class="eyebrow" id="asAtraso">Em atraso (' + atr.length + ')</div>' + asMsgSel() + '<div class="list">' + (atr.length ? atr.map(item).join('') : '<div class="muted small">Ninguém em atraso.</div>') + '</div>' :
+      '<div class="eyebrow" id="asAtraso">Em atraso (' + atr.length + ')</div>' + btnX + asMsgSel() + '<div class="list">' + (atr.length ? atr.map(item).join('') : '<div class="muted small">Ninguém em atraso.</div>') + '</div>' :
       card('Recebido', r.tot.recebido, 'g', rcbExtra) + card('Falta receber (a receber + em atraso)', { valor: r.tot.areceber.valor + r.tot.atraso.valor, qtd: r.tot.areceber.qtd + r.tot.atraso.qtd }, 'w', '<div class="small" style="margin-top:8px"><div><b>A receber (ainda no prazo):</b> ' + finMoeda(r.tot.areceber.valor) + ' <span class="muted">(' + r.tot.areceber.qtd + ')</span></div><div><b>Vencido (em atraso):</b> ' + finMoeda(r.tot.atraso.valor) + ' <span class="muted">(' + r.tot.atraso.qtd + ')</span></div></div>') +
-      '<div class="eyebrow" id="asAtraso">Em atraso (' + atr.length + ')</div>' + asMsgSel() + '<div class="list">' + (atr.length ? atr.map(item).join('') : '<div class="muted small">Ninguém em atraso neste mês.</div>') + '</div>' +
+      '<div class="eyebrow" id="asAtraso">Em atraso (' + atr.length + ')</div>' + btnX + asMsgSel() + '<div class="list">' + (atr.length ? atr.map(item).join('') : '<div class="muted small">Ninguém em atraso neste mês.</div>') + '</div>' +
       '<div class="eyebrow">A receber (' + rec.length + ')</div><div class="list">' + (rec.length ? rec.map(item).join('') : '<div class="muted small">Nada a receber neste mês.</div>') + '</div>';
     var saldo = '<div class="card"><div class="eyebrow">Saldo na conta Asaas</div><h2><span class="tag g">' + (r.saldo === null || r.saldo === undefined ? 'indisponível' : finMoeda(r.saldo)) + '</span></h2><div class="small muted">Valor disponível na conta agora (não depende do mês escolhido).</div></div>';
     var nulo = function () { return null; };
