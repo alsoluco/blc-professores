@@ -1598,12 +1598,12 @@ function tri7Tela() {
     var eq = {}; l.forEach(function (x) { eq[x.equipe] = (eq[x.equipe] || 0) + 1; });
     var dia = {}; l.forEach(function (x) { String(x.dias).split(', ').forEach(function (d) { if (d) dia[d] = (dia[d] || 0) + 1; }); });
     var h = topo + '<div class="card"><b>' + l.length + ' inscritos</b><div class="small muted">' + Object.keys(eq).map(function (k) { return esc(k) + ': ' + eq[k]; }).join(' · ') + '</div>' +
-      '<div class="small muted">Completa: ' + n(function (x) { return /^Completa/.test(x.versao); }) + ' · Reduzida: ' + n(function (x) { return /^Reduzida/.test(x.versao); }) + ' · Sem autonomia na bike: ' + n(function (x) { return x.auto === 'NÃO'; }) + '</div>' +
+      '<div class="small"><b>Fora da BLC: ' + n(function (x) { return x.equipe !== 'BLC'; }) + '</b></div><div class="small muted">Completa: ' + n(function (x) { return /^Completa/.test(x.versao); }) + ' · Reduzida: ' + n(function (x) { return /^Reduzida/.test(x.versao); }) + ' · Sem autonomia na bike: ' + n(function (x) { return x.auto === 'NÃO'; }) + '</div>' +
       '<div class="small muted">' + Object.keys(dia).map(function (k) { return esc(k.split(' ')[0] + ' ' + (k.split(' ')[1] || '')) + ': ' + dia[k]; }).join(' · ') + '</div>' +
       '<div class="row"><button class="btn btn-sm" onclick="tri7Copia()">Copiar link do formulário</button><button class="btn btn-sm btn-line" onclick="tri7Tela()">Atualizar</button></div></div>';
     h += '<div class="list">' + l.map(function (x) {
       var z = String(x.zap).replace(/\D/g, ''); if (z && z.indexOf('55') !== 0) z = '55' + z;
-      return '<div class="card"><h3>' + esc(x.nome) + '</h3><div class="small muted">' + esc(x.equipe) + (x.outra ? ' (' + esc(x.outra) + (x.qual ? ': ' + esc(x.qual) : '') + ')' : '') + ' · ' + esc(x.versao) + ' · inscrito em ' + esc(x.quando) + '</div>' +
+      return '<div class="card"><h3>' + esc(x.nome) + '</h3>' + (x.equipe === 'BLC' ? '' : '<div class="tags"><span class="tag w">NÃO É DA BLC: ' + esc(x.equipe) + '</span></div>') + '<div class="small muted">' + esc(x.equipe) + (x.outra ? ' (' + esc(x.outra) + (x.qual ? ': ' + esc(x.qual) : '') + ')' : '') + ' · ' + esc(x.versao) + ' · inscrito em ' + esc(x.quando) + '</div>' +
         '<div class="small">Dias: ' + esc(x.dias) + '</div><div class="small">Domingo: ' + esc(x.dom) + ' · grupo de pedal ' + esc(x.grupo) + ' · autonomia: ' + esc(x.auto) + ' · mar aberto: ' + esc(x.mar) + '</div>' +
         '<div class="small">Experiência: ' + esc(x.exp) + '</div><div class="small">Saúde: ' + esc(x.saude) + '</div><div class="small">Emergência: ' + esc(x.emerg) + '</div>' +
         (z ? '<div class="row"><a class="btn btn-sm btn-line" target="_blank" rel="noopener" href="https://wa.me/' + z + '">WhatsApp</a></div>' : '') + '</div>';
