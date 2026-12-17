@@ -5460,7 +5460,7 @@ function resetProf(email) {
 }
 
 /* ---------- visão do atleta ---------- */
-var AT = { d: null, aba: 'ini', prev: null, lista: null };
+var AT = { d: null, aba: 'ini', prev: null, lista: null, gd: null, g: null };
 function atlPrimeiro(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
 function atlHead() {
   var marca = '<div class="mark"><i></i><i></i><i></i></div><b>BLC</b>';
@@ -6781,16 +6781,49 @@ function atlDesenha() {
 /* head coach: ver como atleta */
 function atlVer() {
   S.aba2 = 'atv'; app(head(userBar()) + '<div class="spin">Carregando…</div>');
-  Promise.all([call('atlAcessos'), call('atlConfig')]).then(function (rr) { AT.lista = rr[0].itens; AT.aviso = !!rr[1].aviso; atlVerDesenha(); }).catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div>'); });
+  Promise.all([call('atlAcessos'), call('atlConfig'), call('fbGrupos', {}).catch(function () { return { grupos: [] }; })]).then(function (rr) { AT.lista = rr[0].itens; AT.aviso = !!rr[1].aviso; AT.gd = rr[2].grupos || []; AT.gd.forEach(function (g) { g.atletas.sort(fbCmp); }); atlVerDesenha(); }).catch(function (e) { app(head(userBar()) + '<div class="err">' + esc(e.message) + '</div>'); });
 }
 function atlVerDesenha() {
   app(head(userBar()) + '<div><div class="eyebrow">Head coach</div><h2>Visão do <em>atleta</em></h2><p class="muted small" style="margin-top:8px">Veja exatamente o que o atleta vê. Liberar o acesso não envia e-mail: o atleta só recebe um código se ele mesmo pedir na tela de entrada. O feedback aparece sozinho para quem tem acesso liberado.</p></div>' +
     '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div class="eyebrow">E-mail diário ao atleta</div><span class="tag' + (AT.aviso ? ' g' : '') + '">' + (AT.aviso ? 'Ligado' : 'Desligado') + '</span></div><div class="small muted">Depois que o feedback do atleta é gerado, ele recebe um e-mail pedindo para abrir o app e deixar comentários. Fica desligado até você ligar.</div><div><button type="button" class="btn btn-sm' + (AT.aviso ? '' : ' btn-green') + '" onclick="atlAvisoSet(' + (!AT.aviso) + ')">' + (AT.aviso ? 'Desligar e-mail diário' : 'Ligar e-mail diário') + '</button></div></div>' +
-    AT.lista.map(function (a, i) {
-      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>' + esc(a.nome) + '</h3><span class="tag' + (a.ativo ? ' g' : '') + '">' + (a.ativo ? 'Acesso liberado' : 'Sem acesso') + '</span></div>' +
-        '<div class="small muted">' + esc(a.email) + (a.ultimo ? ' · último acesso ' + esc(a.ultimo) : '') + '</div>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-green" onclick="atlVerComo(' + i + ')">Ver como atleta</button><button type="button" class="btn btn-sm" onclick="atlAcesso(' + i + ',' + (!a.ativo) + ')">' + (a.ativo ? 'Bloquear acesso' : 'Liberar acesso') + '</button></div></div>';
-    }).join(''));
+    atlVerCorpo());
+}
+/* v256: visão do atleta em 3 níveis: grupo (do TrainingPeaks) > atletas do grupo > feedback do atleta.
+   Grupos já migrados: os que começam com um destes prefixos. Para migrar os triatletas depois, é só acrescentar 'Tri ' aqui. */
+var ATL_PREFIXOS = ['Corredor'];
+function atlGrupoOn(g) { return ATL_PREFIXOS.some(function (p) { return String(g.nome).indexOf(p) === 0; }); }
+function atlIdxTp(tp) { for (var i = 0; i < (AT.lista || []).length; i++) { if (String(AT.lista[i].tp) === String(tp)) return i; } return -1; }
+function atlCardAcesso(a, i) {
+  return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>' + esc(a.nome) + '</h3><span class="tag' + (a.ativo ? ' g' : '') + '">' + (a.ativo ? 'Acesso liberado' : 'Sem acesso') + '</span></div>' +
+    '<div class="small muted">' + esc(a.email) + (a.ultimo ? ' · último acesso ' + esc(a.ultimo) : '') + '</div>' +
+    '<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-green" onclick="atlVerComo(' + i + ')">Ver como atleta</button><button type="button" class="btn btn-sm" onclick="atlAcesso(' + i + ',' + (!a.ativo) + ')">' + (a.ativo ? 'Bloquear acesso' : 'Liberar acesso') + '</button></div></div>';
+}
+function atlVerGrupo(gi) { AT.g = gi; atlVerDesenha(); window.scrollTo(0, 0); }
+function atlVerGrupos() { AT.g = null; atlVerDesenha(); window.scrollTo(0, 0); }
+function atlVerCorpo() {
+  var gs = (AT.gd || []).map(function (g, gi) { return { g: g, gi: gi }; }).filter(function (x) { return atlGrupoOn(x.g); });
+  if (AT.g !== null && AT.g !== undefined && AT.gd && AT.gd[AT.g]) {
+    var g = AT.gd[AT.g];
+    return '<div class="row" style="margin-top:10px"><button type="button" class="btn btn-sm btn-line" onclick="atlVerGrupos()">← Grupos</button></div>' +
+      '<div class="eyebrow" style="margin-top:10px">' + esc(g.nome) + ' · ' + g.atletas.length + ' atletas</div>' +
+      '<div class="small muted">Toque no nome para abrir a visão do atleta (o feedback aparece nela).</div><div class="card"><div class="list">' +
+      g.atletas.map(function (a) {
+        var i = atlIdxTp(a.tp), ac = i >= 0 ? AT.lista[i] : null;
+        return '<div class="row" style="padding:6px 0;border-top:1px solid var(--line);gap:6px;align-items:center"><button type="button" class="btn btn-sm btn-line" style="flex:1;text-align:left" onclick="atlVerTp(\'' + esc(a.tp) + '\',\'' + esc(a.nome) + '\')">' + esc(a.nome) + '</button>' +
+          '<span class="tag' + (ac && ac.ativo ? ' g' : '') + '">' + (ac ? (ac.ativo ? 'Acesso liberado' : 'Sem acesso') : 'Sem cadastro de acesso') + '</span>' +
+          (ac ? '<button type="button" class="btn btn-sm" onclick="atlAcesso(' + i + ',' + (!ac.ativo) + ')">' + (ac.ativo ? 'Bloquear' : 'Liberar') + '</button>' : '') + '</div>';
+      }).join('') + '</div></div>';
+  }
+  var noGrupo = {}; gs.forEach(function (x) { x.g.atletas.forEach(function (a) { noGrupo[String(a.tp)] = 1; }); });
+  var h = '<div class="eyebrow" style="margin-top:10px">Grupos</div><div class="small muted">Escolha o grupo, depois o atleta.</div>';
+  if (!gs.length) h += '<div class="card"><div class="muted small">Os grupos do TrainingPeaks não carregaram. Feche e abra a tela de novo.</div></div>';
+  gs.forEach(function (x) {
+    var lib = x.g.atletas.filter(function (a) { var i = atlIdxTp(a.tp); return i >= 0 && AT.lista[i].ativo; }).length;
+    h += '<div class="card"><button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="atlVerGrupo(' + x.gi + ')">' + esc(x.g.nome) + ' · ' + x.g.atletas.length + ' atletas<span class="small muted" style="display:block">' + lib + ' com acesso liberado</span></button></div>';
+  });
+  var resto = AT.lista.map(function (a, i) { return { a: a, i: i }; }).filter(function (x) { return !noGrupo[String(x.a.tp)]; });
+  if (resto.length) h += '<details class="card" style="margin-top:12px"><summary>Outros atletas (ainda na lista antiga) · ' + resto.length + '</summary><div class="small muted" style="margin:6px 0">Estes grupos ainda não foram migrados para o novo formato.</div>' + resto.map(function (x) { return atlCardAcesso(x.a, x.i); }).join('') + '</details>';
+  return h;
 }
 function atlAvisoSet(on) { call('atlConfigSet', { aviso: on }).then(function (r) { AT.aviso = r.aviso; atlVerDesenha(); }).catch(function (e) { aviso(e.message); }); }
 function atlVerComo(i) { var a = AT.lista[i]; AT.prev = { tp: a.tp, nome: a.nome }; AT.aba = 'ini'; atlTela(); }
