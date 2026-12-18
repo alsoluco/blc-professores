@@ -381,16 +381,34 @@ function menuAbre() {
   document.body.appendChild(o);
   menuAtualiza();
 }
-function mnTog(k) { S.mnSub = k || null; menuAtualiza(); }
+function mnTog(k) {
+  S.mnSub = k || null; S.mnG = null; menuAtualiza();
+  if (k === 'va' && !AT.gd) { call('fbGrupos', {}).then(function (r) { AT.gd = r.grupos || []; AT.gd.forEach(function (g) { g.atletas.sort(fbCmp); }); menuAtualiza(); }).catch(function () { AT.gd = []; menuAtualiza(); }); }
+}
+function mnVaG(gi) { S.mnG = gi; menuAtualiza(); }
+function mnVaAt(gi, tp, nome) { AT.g = gi; menuFecha(); atlVerTp(tp, nome); }
 function pnIr(k) { S.aba2 = 'pnl'; painel(k); }
 function menuFecha() { var o = $('drw'); if (o) document.body.removeChild(o); }
 function menuAtualiza() {
   var o = $('drw'); if (!o) return;
   function it(txt, fn, on, extra) { return '<button type="button" class="dit' + (on ? ' on' : '') + '" onclick="menuFecha();' + fn + '"><span>' + txt + '</span>' + (extra || '') + '</button>'; }
   var provas = it('Provas da BLC', 'listaProvas()', /^prova/.test(S.aba2 || ''));
-  var NOMES = { tp: 'Treino presencial', al: 'Alertas', pn: 'Painel' };
+  var NOMES = { tp: 'Treino presencial', al: 'Alertas', pn: 'Painel', va: 'Visão do atleta' };
   function grp(k, nome, on) { return '<button type="button" class="dit' + (on ? ' on' : '') + '" onclick="mnTog(\'' + k + '\')"><span>' + nome + '</span><span>›</span></button>'; }
+  function subVa() {
+    var gd = AT.gd, G = (S.mnG !== null && S.mnG !== undefined && gd) ? gd[S.mnG] : null, l;
+    if (G) {
+      l = '<button type="button" class="dit" onclick="mnVaG(null)" aria-label="Voltar aos grupos"><span>← Grupos</span></button><div class="dsec">' + esc(G.nome) + '</div>';
+      G.atletas.forEach(function (a) { l += '<button type="button" class="dit' + (AT.prev && String(AT.prev.tp) === String(a.tp) ? ' on' : '') + '" onclick="mnVaAt(' + S.mnG + ',\'' + esc(a.tp) + '\',\'' + esc(a.nome) + '\')"><span>' + esc(a.nome) + '</span></button>'; });
+      return l;
+    }
+    l = '<button type="button" class="dit" onclick="mnTog(null)" aria-label="Voltar ao menu"><span>← Voltar</span></button><div class="dsec">Visão do atleta</div>';
+    if (!gd) return l + '<div class="small muted" style="padding:8px 12px">Carregando grupos…</div>';
+    gd.forEach(function (g, gi) { if (atlGrupoOn(g)) l += '<button type="button" class="dit" onclick="mnVaG(' + gi + ')"><span>' + esc(g.nome) + ' · ' + g.atletas.length + '</span><span>›</span></button>'; });
+    return l + it('Outros atletas', 'atlVer()', S.aba2 === 'atv');
+  }
   function sub() {
+    if (S.mnSub === 'va') return subVa();
     var l = '<button type="button" class="dit" onclick="mnTog(null)" aria-label="Voltar ao menu"><span>← Voltar</span></button><div class="dsec">' + NOMES[S.mnSub] + '</div>';
     if (S.mnSub === 'tp') l += it('Presença de alunos', 'presAlu()', S.aba2 === 'pal') + it('Grupos de ritmo', 'grTela()', S.aba2 === 'gr') + it('Limiares por grupo', 'lgTela()', S.aba2 === 'lg');
     else if (S.mnSub === 'al') l += it('Presença (afastados)', 'alPres()', S.aba2 === 'ale') + it('Novos limiares', 'limTela()', S.aba2 === 'lim') + (S.perfil === 'Admin' ? it('Saúde dos atletas', 'saudeTela()', S.aba2 === 'sau') : '');
@@ -410,7 +428,7 @@ function menuAtualiza() {
     it('🧠 Insights e condutas', 'insightsTela()', S.aba2 === 'ins') +
     (S.perfil === 'Admin' || S.email === 'caioluanfarias1903@gmail.com' ? it('Limiares dos atletas', 'lzTela()', S.aba2 === 'lz') : '') +
     (S.perfil !== 'Admin' ? it('Feedback dos atletas', 'fbTela()', S.aba2 === 'fb') : '') +
-    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + grp('pn', 'Painel', S.aba2 === 'pnl') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Resumos para feedback', 'rfTela()', S.aba2 === 'rf') + it('Visão do atleta', 'atlVer()', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
+    (S.perfil === 'Admin' ? '<div class="dsec">Head coach</div>' + grp('pn', 'Painel', S.aba2 === 'pnl') + it('Feedback do treinador', 'fbTela()', S.aba2 === 'fb') + it('Resumos para feedback', 'rfTela()', S.aba2 === 'rf') + grp('va', 'Visão do atleta', S.aba2 === 'atv') + it('Uso da IA', 'iaTela()', S.aba2 === 'ia') : '') +
     '<div class="dsec">Conta</div><div class="small muted">' + esc(S.nome) + '</div>' + it('Sair', 'sair()', false);
   }
   o.innerHTML = '<div class="dbg" onclick="menuFecha()"></div><nav class="dpn" aria-label="Menu">' +
