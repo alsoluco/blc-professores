@@ -385,6 +385,15 @@ function mnTog(k) {
   S.mnSub = k || null; S.mnG = null; menuAtualiza();
   if (k === 'va' && !AT.gd) { call('fbGrupos', {}).then(function (r) { AT.gd = r.grupos || []; AT.gd.forEach(function (g) { g.atletas.sort(fbCmp); }); menuAtualiza(); }).catch(function () { AT.gd = []; menuAtualiza(); }); }
 }
+function mnVaBusca(q) {
+  var r = $('mnBuscaRes'); if (!r) return;
+  q = fbNorm(q).trim();
+  if (q.length < 2) { r.innerHTML = ''; return; }
+  var ach = [];
+  (AT.gd || []).forEach(function (g, gi) { g.atletas.forEach(function (a) { if (fbNorm(a.nome).indexOf(q) >= 0) ach.push({ gi: gi, a: a, g: g.nome }); }); });
+  ach.sort(function (x, y) { return String(x.a.nome).localeCompare(String(y.a.nome), 'pt'); });
+  r.innerHTML = ach.length ? ach.slice(0, 15).map(function (x) { return '<button type="button" class="dit" onclick="mnVaAt(' + x.gi + ',\'' + esc(x.a.tp) + '\',\'' + esc(x.a.nome) + '\')"><span>' + esc(x.a.nome) + '<span class="small muted" style="display:block">' + esc(x.g) + '</span></span></button>'; }).join('') : '<div class="small muted" style="padding:6px 0">Nenhum atleta com esse nome.</div>';
+}
 function mnVaG(gi) { S.mnG = gi; menuAtualiza(); }
 function mnVaAt(gi, tp, nome) { AT.g = gi; menuFecha(); atlVerTp(tp, nome); }
 function pnIr(k) { S.aba2 = 'pnl'; painel(k); }
@@ -404,6 +413,7 @@ function menuAtualiza() {
     }
     l = '<button type="button" class="dit" onclick="mnTog(null)" aria-label="Voltar ao menu"><span>← Voltar</span></button><div class="dsec">Visão do atleta</div>';
     if (!gd) return l + '<div class="small muted" style="padding:8px 12px">Carregando grupos…</div>';
+    l += '<div style="padding:4px 12px 8px"><input type="search" id="mnBusca" placeholder="Buscar atleta pelo nome" autocomplete="off" oninput="mnVaBusca(this.value)"><div id="mnBuscaRes"></div></div>';
     gd.forEach(function (g, gi) { if (atlGrupoOn(g)) l += '<button type="button" class="dit" onclick="mnVaG(' + gi + ')"><span>' + esc(g.nome) + ' · ' + g.atletas.length + '</span><span>›</span></button>'; });
     return l + it('Outros atletas', 'atlVer()', S.aba2 === 'atv');
   }
